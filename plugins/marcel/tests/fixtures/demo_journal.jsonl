@@ -1,0 +1,21 @@
+{"seq": 1, "ts": "2026-12-22T09:02:10.000Z", "kind": "narration", "type": "coach", "chapter": 1, "data": {"text": "Je vais vous poser quatre séries de questions. Tout ce que vous direz deviendra le contexte des agents."}}
+{"seq": 2, "ts": "2026-12-22T09:06:41.000Z", "kind": "narration", "type": "round", "chapter": 1, "data": {"n": 1, "title": "L'idée", "summary": ["Panier : une liste de courses partagée en famille.", "Aujourd'hui : des SMS et des listes papier qui se perdent."]}}
+{"seq": 3, "ts": "2026-12-22T09:11:03.000Z", "kind": "narration", "type": "round", "chapter": 1, "data": {"n": 2, "title": "Le cadre", "summary": ["Une app web, utilisable sur téléphone.", "Pour la famille d'abord, cinq personnes au plus."]}}
+{"seq": 4, "ts": "2026-12-22T09:16:22.000Z", "kind": "narration", "type": "round", "chapter": 1, "data": {"n": 3, "title": "La valeur et le périmètre", "summary": ["Réussi si la famille n'utilise plus que Panier pendant un mois.", "Hors périmètre : les prix et les promotions."]}}
+{"seq": 5, "ts": "2026-12-22T09:20:58.000Z", "kind": "narration", "type": "round", "chapter": 1, "data": {"n": 4, "title": "La technique et le style", "summary": ["La recette web proposée par Marcel.", "Sobre et lisible, un bleu doux."]}}
+{"seq": 6, "ts": "2026-12-22T09:21:30.000Z", "kind": "narration", "type": "chapter", "chapter": 2, "data": {"n": 2}}
+{"seq": 7, "ts": "2026-12-22T09:21:34.000Z", "kind": "narration", "type": "coach", "chapter": 2, "data": {"text": "J'envoie un éclaireur relire vos réponses avant d'écrire : il part avec un contexte neuf."}}
+{"seq": 8, "ts": "2026-12-22T09:21:36.000Z", "kind": "fact", "type": "agent_start", "chapter": 2, "data": {"agent_id": "a7f3c2", "agent_type": "Explore"}}
+{"seq": 9, "ts": "2026-12-22T09:21:52.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "ls -la docs", "exit_code": 0, "ok": true, "tag": "other", "agent_id": "a7f3c2", "counts": null}}
+{"seq": 10, "ts": "2026-12-22T09:22:40.000Z", "kind": "fact", "type": "agent_stop", "chapter": 2, "data": {"agent_id": "a7f3c2", "agent_type": "Explore"}}
+{"seq": 11, "ts": "2026-12-22T09:23:01.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "00-overview.md", "title": "Vue d'ensemble"}}
+{"seq": 12, "ts": "2026-12-22T09:24:12.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/00-overview.md", "tool": "Write", "agent_id": null}}
+{"seq": 13, "ts": "2026-12-22T09:24:20.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "01-prd.md", "title": "Produit"}}
+{"seq": 14, "ts": "2026-12-22T09:26:47.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/01-prd.md", "tool": "Write", "agent_id": null}}
+{"seq": 15, "ts": "2026-12-22T09:26:55.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "02-trd.md", "title": "Technique"}}
+{"seq": 16, "ts": "2026-12-22T09:29:31.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/02-trd.md", "tool": "Write", "agent_id": null}}
+{"seq": 17, "ts": "2026-12-22T09:29:44.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I /Users/demo/.claude/plugins/cache/marcel/skills/marcel/check.py docs/specs", "exit_code": 1, "ok": false, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 2}}}
+{"seq": 18, "ts": "2026-12-22T09:30:20.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/01-prd.md", "tool": "Edit", "agent_id": null}}
+{"seq": 19, "ts": "2026-12-22T09:30:31.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I /Users/demo/.claude/plugins/cache/marcel/skills/marcel/check.py docs/specs", "exit_code": 0, "ok": true, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 0}}}
+{"seq": 20, "ts": "2026-12-22T09:30:40.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "03-user-flows.md", "title": "Parcours"}}
+{"seq": 21, "ts": "2026-12-22T09:30:45.000Z", "kind": "narration", "type": "coach", "chapter": 2, "data": {"text": "Le contrôleur a trouvé deux problèmes, je les ai corrigés : l'échec reste affiché, à côté de la correction."}}

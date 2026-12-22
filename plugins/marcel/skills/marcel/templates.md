@@ -81,7 +81,7 @@ Goal: give the app a coherent, easy-to-use visual direction.
 - **Components** — buttons, forms, cards, navigation, alerts: variants and rules.
 - **Layout rules** — grid, spacing scale, responsive breakpoints.
 - **Per-screen notes** — key content and hierarchy for each screen listed in UserFlows.
-- **Accessibility** — contrast (WCAG AA minimum), keyboard navigation, labels, touch target size (≥44 px).
+- **Accessibility** — contrast (state the requirement: WCAG AA minimum; do not compute ratios now), keyboard navigation, labels, touch target size (≥44 px).
 - **Interaction states** — hover, focus, disabled, loading, error, success.
 - **Required assets** — logo, icons (set/library), illustrations, screenshots.
 

@@ -1,6 +1,11 @@
 ---
 name: marcel
 description: Use when the user wants to frame, specify or kick off an app or product — a new idea, an existing codebase to document, or existing specs to update. Asks for a PRD, TRD, user flows, UI/UX design brief, data model or implementation plan, says "cadrer une app", "cahier des charges", "specs", "mettre à jour les specs", "frame an app", "write the requirements", "estruturar um app", "estruturar uma aplicação", "especificações", "documento de requisitos", "/marcel", "Marcel", or starts an empty project with only an idea.
+allowed-tools:
+  - 'mcp__plugin_marcel_room__room'
+  - 'Bash(python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_journal.py *)'
+  - 'Bash(python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_server.py *)'
+  - 'Bash(python3 -I "${CLAUDE_SKILL_DIR}"/check.py *)'
 ---
 
 # Marcel (app specs) — interview, then an overview and 6 framing documents
@@ -74,9 +79,77 @@ Markers go in description, status or task cells — **never in a name cell** (fe
 
 **Output folder: `docs/specs/`** (create it). Exception: if the numbered files already exist at the project root, keep them there.
 
+## Control room
+
+A local web page that shows the run as it happens. You only *narrate* what you tell the user; agents, written files and check results are recorded by the plugin itself. It is optional and best-effort: if `python3` is missing or two calls in a row fail, say so in one line, skip every control room call for the rest of the run and carry on. The interview never waits for it.
+
+**The `room` tool.** Every call below goes through the plugin's `room` tool (`mcp__plugin_marcel_room__room`): one call per line, with exactly the `action` and the `args` list shown, one item per argument. If the tool is listed but not loaded yet (a deferred tool), load it first with ToolSearch: `select:mcp__plugin_marcel_room__room`. `<project>` is the absolute path of the folder the session was opened in (not a subfolder).
+
+**Without the `room` tool** (claude.ai chat, a copy of this skill in `.claude/skills/`, no tool of that name listed at all), run the same calls with Bash, unchanged otherwise: the command below for the action, then each item of `args` as one shell word, `<project>` and paths in double quotes, the `--data` object in single quotes (apostrophes inside as `’`). Claude Code fills in the skill directory; if it still reads as a variable, put the directory holding this file there instead. Do not add `-I` and do not rewrite them, or each one asks the user for permission.
+
+| `action` | Bash command |
+|---|---|
+| `journal` | `python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_journal.py` |
+| `server` | `python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_server.py` |
+| `check` | `python3 -I "${CLAUDE_SKILL_DIR}"/check.py` |
+
+**Only these commands.** From Step 0 to the closing report, the only commands are `room` calls (or their Bash form when the tool is absent). Look at files and code only with `Read`, `Glob` and `Grep`, never `ls`, `find`, `cat`, `git` or any other shell command; write and fix the documents only with `Write` and `Edit`, never with the shell or a script; no probes and no ad-hoc scripts, even to compute something. Each shell command makes Claude Code ask the user for permission. Put the same instruction in the brief of any exploration subagent.
+
+**Asking once.** Claude Code may ask the user once to allow the `room` tool. Just before the first `room` call of the run (before `init`), tell them once, in one plain sentence in their language: « Claude Code peut vous demander une fois d’autoriser Marcel à mettre à jour sa salle de contrôle : choisissez l’option qui dit de ne plus demander, et il ne demandera plus dans ce projet. » Never repeat it; skip it when you use the Bash commands.
+
+**Start**, in every mode, once Step 0 has picked it and before the first interview question (in Portuguese with no variant signal, ask the variant first). Make all four calls, in this order:
+
+```json
+{"action": "journal", "args": ["init", "--project", "<project>", "--lang", "fr", "--mode", "new"]}
+{"action": "journal", "args": ["set", "lang=fr", "mode=new", "specs_dir=docs/specs", "--project", "<project>"]}
+{"action": "journal", "args": ["chapter", "1", "--project", "<project>"]}
+{"action": "server", "args": ["start", "--project", "<project>", "--open"]}
+```
+
+- `lang` is exactly `fr`, `en`, `pt-BR` or `pt-PT`, from the conversation language; any other language → `en`. `mode` is `new`, `existing`, `evolution` or `update`. `specs_dir` is the output folder (`.` when the documents are at the project root). The chapter is `1` for `new`, `2` for the other modes.
+- A run may already be there: `init` then reactivates it but keeps its old settings, which is why `set` and `chapter` always follow; `start` reuses or restarts the server.
+- Tell the user in one line, in their language, that a page opened to show what happens, and give the `url` that `start` prints in case it did not. Never show the key anywhere else.
+
+**Narrate** (the same words the user got, never new ones, never a secret):
+
+```json
+{"action": "journal", "args": ["narrate", "round", "--project", "<project>", "--data", "{\"n\":1,\"title\":\"L’idée\",\"summary\":[\"Une liste de courses partagée en famille\"]}"]}
+{"action": "journal", "args": ["narrate", "coach", "--project", "<project>", "--data", "{\"text\":\"Une hypothèse, c’est un choix que je fais et que vous pouvez changer.\"}"]}
+{"action": "journal", "args": ["narrate", "decision", "--project", "<project>", "--data", "{\"question\":\"Je génère ?\"}"]}
+{"action": "journal", "args": ["chapter", "2", "--project", "<project>"]}
+{"action": "journal", "args": ["narrate", "doc", "--project", "<project>", "--data", "{\"file\":\"01-prd.md\",\"title\":\"Produit\"}"]}
+```
+
+- The `--data` item is one JSON object written as a single string, on one line.
+- `round`: `n` is 1–4 and `summary` is a list of strings. `coach`: once per notion, the first time you introduce it. `doc`: `file` is exactly one of the seven file names of the table above.
+- Never narrate that a check passed: only the recorded checker runs (`check`) show that.
+
+**End**, once every file is written and checked:
+
+```json
+{"action": "journal", "args": ["set", "status=stopped_after_specs", "--project", "<project>"]}
+{"action": "journal", "args": ["narrate", "stop", "--project", "<project>", "--data", "{\"reason\":\"after_specs\"}"]}
+{"action": "server", "args": ["start", "--project", "<project>"]}
+```
+
+**Stopped early**: if the user stops before the end, make these two calls instead of the first two End calls, then the `start` one:
+
+```json
+{"action": "journal", "args": ["set", "status=stopped_early", "--project", "<project>"]}
+{"action": "journal", "args": ["narrate", "stop", "--project", "<project>", "--data", "{\"reason\":\"early\"}"]}
+```
+
+Leave the server running (it stops by itself after 4 idle hours). `start` prints its `url` and `pid`: give both in the closing report, with the command the user can type to stop it, paths filled in: `python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_server.py stop --project "<project>"`.
+
+If the user asks you to stop it, make this call yourself:
+
+```json
+{"action": "server", "args": ["stop", "--project", "<project>"]}
+```
+
 ## Step 0 — Pick the mode
 
-Look at the working directory and the invocation args before asking anything.
+Look at the working directory (with `Glob` and `Read` only) and the invocation args before asking anything.
 
 | Situation | Mode |
 |---|---|
@@ -87,6 +160,8 @@ Look at the working directory and the invocation args before asking anything.
 ## Interview (New app)
 
 Ask in the user's language. Use `AskUserQuestion` for choices (max 4 questions per call, 2–4 options each, recommended option first with "(Recommandé)"), plain chat for open answers. (Existing project and Evolution modes derive these rounds from the code instead — see below.)
+
+*Control room:* start it before round 1; after each round is answered, `narrate round` with the round's title and your one-line reflection. Narrate every round, including one the invocation or earlier answers already covered (your reflection of it).
 
 - **Skip what is already known.** Before each round, drop questions answered by the invocation args, earlier free-text answers (e.g. "pour moi et ma famille" answers Audience), or existing project files.
 - **"Je ne sais pas / propose"** is always acceptable: pick the option yourself, no follow-up question, and flag it as an assumption. In `AskUserQuestion` the automatic *Autre* field carries it: end the first question of each call with « Pas sûr ? Prenez la recommandée. » (once per call, not on every question)
@@ -115,7 +190,9 @@ Not asked, derived: the app's interface language (the conversation language and 
 
 Document what is there instead of imagining it.
 
-1. **Read the code first.** For anything beyond a small repo, delegate to an exploration subagent: stack and versions, entry points, screens/routes, data model, external services, auth, tests, CI, release process. Also read the README and any existing docs.
+*Control room (also for Evolution):* right after starting it (chapter 2), one `narrate coach` line saying you are reading the code first. The exploration subagent shows up on the page by itself.
+
+1. **Read the code first** (file tools only, see *Only these commands*). For anything beyond a small repo, delegate to an exploration subagent, its brief saying to use only `Read`, `Glob` and `Grep`: stack and versions, entry points, screens/routes, data model, external services, auth, tests, CI, release process. Also read the README and any existing docs.
 2. **Derive rounds 1–4 from the code**, then ask only what the code cannot tell: the real goal and success metric, the audience, what is intentionally out of scope, planned features. Facts from the code get the *observed* marker with the file path; anything inferred gets the *assumption* marker.
 3. **Priorities.** The PRD features table gets a status column **before** the priority: `feature | benefit | status | priority` — the priority stays the last cell (the checker reads it there). Shipped features get P0 or P1; planned features follow the normal P0–P2 rules.
 4. **Existing docs** (README, a root TRD.md or PLAN.md, ARCHITECTURE…) stay where they are: do not edit them. The specs are the framing set (what and why); say in the PRD Open questions which document is the reference for what, and list every contradiction between those docs and the code with the code's version as the default. Also flag links to documents that do not exist.
@@ -138,17 +215,19 @@ Everything in *Existing project mode* applies (read the code first, *observed* m
 
 Specs exist; do not re-run the interview.
 
+*Control room:* start it (chapter 2), then one `narrate coach` line saying you are reading what exists; `narrate doc` only for the files you edit.
+
 1. Read all seven files. Ask once via `AskUserQuestion` (multiSelect): *Ajouter/modifier une fonctionnalité* / *Changement technique* / *Resynchroniser avec le code* / *Autre*, then one plain-chat question on the details.
 2. Run the *Confirmation* step on the **delta only**: what changes, what ripples into other documents, new contradictions.
    Re-run every Confirmation check on the delta, including: can the success metric still be measured, and does shipped code contradict the specs' intent (privacy, access, storage)? Document what the code does, and open a task or an open question for each gap.
-3. Edit **in place**, never regenerate a file: the user may have hand-edited it. Use exact, minimal replacements (if the folder is in git, `git diff` shows hand edits since the last commit). Propagate in dependency order (PRD → … → ImplementationPlan), then refresh `00-overview.md` last, and keep names verbatim. Re-check every *observed* fact the delta touches against the code.
+3. Edit **in place**, never regenerate a file: the user may have hand-edited it. Use exact, minimal replacements with `Edit`. Propagate in dependency order (PRD → … → ImplementationPlan), then refresh `00-overview.md` last, and keep names verbatim. Re-check every *observed* fact the delta touches against the code.
    - **Added feature** → new PRD row, story, criterion and traceability row. **Removed feature** → its PRD row moves to *Out of scope* (with the reason) and its traceability row goes; its story and criterion are struck through with the date, not deleted.
    - **Planned → shipped** → status changes, *observed* path added, traceability Tasks becomes `existing: path` plus any remaining tasks.
    - **Finished tasks** stay in the plan, marked done, so `depends on` references and checkpoints stay valid.
    - **Numbers are stable**: user stories, acceptance criteria and open questions are cited elsewhere — never renumber; append new ones at the end.
    - Refresh any "documented on <date>" line.
 4. Append a line to the PRD's **Revision log** (date, change, documents touched).
-5. Run the verification below, then report what changed per file, plus the top open questions and the next step. "Shipped" means the code is present; say whether its tests were run.
+5. Run the verification below, then report what changed per file, plus the top open questions and the next step. "Shipped" means the code is present. Never run a test suite yourself: say that you did not run the tests, and whether the repository shows they pass (CI status, a test report) or the user ran them.
 
 ## Confirmation (before writing anything)
 
@@ -160,7 +239,11 @@ Present, in ≤25 lines:
 
 Then ask "Je génère ?" via `AskUserQuestion` (Générer / Corriger quelque chose).
 
+*Control room:* `narrate decision` with that question, just before asking it.
+
 ## Writing
+
+*Control room:* run `chapter 2` when writing starts, with one `narrate coach` on what a spec is. Before each file, `narrate doc` in its own call, finished before the write starts; write with `Write`/`Edit`, not through the shell, so the page sees the file.
 
 1. Write in dependency order: PRD → TRD → UserFlows → DesignBrief → DataModel → ImplementationPlan, then **`00-overview.md` last** (numbered 0 because it is read first, written last: it only summarises the other six and adds no new fact). Reuse PRD feature names, entity names and screen names verbatim in every later doc.
 2. Flag your own choices with the *assumption* marker: per value when the user answered the rest of the section; once at the section heading when the whole section is yours (e.g. a DesignBrief when the user gave no reference or brand).
@@ -173,26 +256,28 @@ Then ask "Je génère ?" via `AskUserQuestion` (Générer / Corriger quelque cho
 
 ## Verification (before announcing done)
 
-Run the shipped checker — do not rewrite it, do not use grep:
+Run the shipped checker — do not rewrite it, do not use grep — with the `room` tool, `<output-folder>` being its absolute path:
 
-```bash
-python3 -I <skill-dir>/check.py <output-folder>
-python3 -I <skill-dir>/check.py <output-folder> --self-test
+```json
+{"action": "check", "args": ["<output-folder>"]}
+{"action": "check", "args": ["<output-folder>", "--self-test"]}
 ```
 
-`<skill-dir>` is the directory holding this file. The checker verifies:
+Make them two separate calls, and both again after any fix; then do the *Control room* **End** steps. An error result that starts with `Exit code 1` and lists problems is the checker's verdict: fix the documents. The checker is never optional: without the `room` tool, or when a call returns no checker output (an error such as `timed out` or `could not run`, or a denied call), run the same with Bash (*Control room* gives the command).
+
+The checker verifies:
 - the 7 files exist and are non-empty;
 - `00-overview.md` links each of the six other documents by file name;
 - no `{{` remains;
 - the **Traceability** table has one row per P0/P1 feature of the PRD, with the same priority as the PRD, non-empty Screens and Tasks cells, and every screen/entity named there exists in UserFlows / DataModel (exact whole-item match, ignoring markdown emphasis such as `**bold**` and code ticks; snake_case names are kept). Screens are the first-column cells of the UserFlows table(s) whose first header cell is *Screen* — a closed list: *Screen(s)*, *Écran(s)*, *Pantalla(s)*, *Tela(s)* (Brazil), *Ecrã(s)* (Portugal), *Schermata/Schermi*, *Bildschirm(e)*, *Ansicht(en)*, *Surface(s)*, *Superfície(s)*, optionally followed by *list* or a parenthesis; each traceability row appears once;
 - every entity (`- **Name** —` lines of DataModel's Entities section) is named in the authorization section;
-- Mermaid blocks start with a known diagram type and have balanced brackets (not checked inside `erDiagram`, whose cardinality operators are legitimately unbalanced). This is a static check only: if `mmdc` is installed, also render each block.
+- Mermaid blocks start with a known diagram type and have balanced brackets (not checked inside `erDiagram`, whose cardinality operators are legitimately unbalanced). This is a static check only.
 
 `--self-test` needs a passing baseline, so run it second. It then mutates copies of the real documents (placeholder inserted, empty file, overview link removed, traceability row removed, unknown screen in traceability); every mutation must be caught. Its last line reads `OK: self-test passed (n/n mutations caught)`.
 
 The checker proves structure, not truth: it does not verify that *observed* facts match the code. Re-read the cited files for the facts you wrote or changed.
 
-Fix gaps, then give the user: the file list, the top 3–5 open questions, and the suggested next step (step 1 of the implementation plan). Quote the last line of both commands rather than just saying they passed; for a non-technical user, add one plain sentence on what it means, and phrase the next step as what they do (e.g. hand the specs to Claude Code or a developer). Say whether Mermaid blocks were rendered (`mmdc`) or only checked statically.
+Fix gaps, then give the user: the file list, the top 3–5 open questions, and the suggested next step (step 1 of the implementation plan). Quote the last line of both commands rather than just saying they passed; for a non-technical user, add one plain sentence on what it means, and phrase the next step as what they do (e.g. hand the specs to Claude Code or a developer).
 
 ## Common mistakes
 

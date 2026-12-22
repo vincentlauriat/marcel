@@ -1,0 +1,167 @@
+import json
+import re
+import shlex
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL_DIR = ROOT / "skills" / "marcel"
+SKILL = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+sys.path.insert(0, str(ROOT / "runtime"))
+
+import marcel_hook  # noqa: E402
+import marcel_journal  # noqa: E402
+import marcel_mcp  # noqa: E402
+import marcel_server  # noqa: E402
+
+PARSERS = {"marcel_journal.py": marcel_journal.build_parser, "marcel_server.py": marcel_server.build_parser}
+SCRIPT_OF = {"journal": "marcel_journal.py", "server": "marcel_server.py"}
+ROOM_TOOL = "mcp__plugin_marcel_room__room"
+# the data keys of each narration (room/model.js; `reason` is only journaled)
+DATA_KEYS = {
+    "round": {"n", "title", "summary"}, "coach": {"text"}, "decision": {"question"},
+    "doc": {"file", "title"}, "stop": {"reason"},
+}
+
+
+SKILL_VAR = "${CLAUDE_SKILL_DIR}"  # substituted by Claude Code in the body and in allowed-tools alike
+
+
+def allowed_tools():
+    """The allowed-tools rules of the frontmatter, a YAML list of single-quoted strings."""
+    front = SKILL.split("---\n")[1]
+    block = re.search(r"(?m)^allowed-tools:\n((?:  - .*\n)+)", front)
+    assert block, "allowed-tools must be a YAML list"
+    return [re.fullmatch(r"  - '(.*)'", line)[1] for line in block[1].splitlines()]
+
+
+def rule_matches(rule: str, command: str) -> bool:
+    """Bash(...) rule semantics of Claude Code: `*` matches any text; a trailing ` *` also the bare command."""
+    bash = re.fullmatch(r"Bash\((.*)\)", rule)
+    if not bash:
+        return False  # a tool rule (the MCP tool) never allows a Bash command
+    pattern = bash[1]
+    regex = re.escape(pattern).replace(r"\*", ".*")
+    if pattern.endswith(" *"):
+        regex = regex[: -len(r"\ .*")] + r"(?: .*)?"
+    return re.fullmatch(regex, command, re.S) is not None
+
+
+def room_calls(text=SKILL):
+    """(action, args) of every `room` tool call of the json code blocks, one call per line."""
+    blocks = re.findall(r"^```json\n(.*?)^```", text, re.M | re.S)
+    calls = [json.loads(line) for line in "".join(blocks).splitlines()]
+    for call in calls:
+        assert set(call) == {"action", "args"}, call
+    return [(call["action"], call["args"]) for call in calls]
+
+
+def fallback_commands():
+    """The Bash command of each action, from the fallback table of the Control room section."""
+    return dict(re.findall(r"(?m)^\| `(\w+)` \| `(python3 [^`]*)` \|$", SKILL))
+
+
+def prescribed_commands():
+    """Every Bash command SKILL.md may have Claude run with the skill's scripts: the fallback of each
+    `room` call, as the table builds it, and the commands written out in full."""
+    fallback = fallback_commands()
+    derived = [f"{fallback[action]} {shlex.join(args)}" for action, args in room_calls()]
+    inline = re.findall(r"`(python3 [^`]*" + re.escape(SKILL_VAR) + r"[^`]*)`", SKILL)
+    return derived + [command for command in inline if command not in fallback.values()]
+
+
+def control_room_commands():
+    """(script, argv) of every runtime call of the Control room code blocks, placeholders filled."""
+    section = SKILL.split("\n## Control room\n")[1].split("\n## ")[0]
+    return [(SCRIPT_OF[action], [a.replace("<project>", "/tmp/a project") for a in args])
+            for action, args in room_calls(section)]
+
+
+class SkillWiringTest(unittest.TestCase):
+    def test_control_room_section(self):
+        self.assertRegex(SKILL, r"(?m)^## Control room$")
+
+    def test_mentions_the_calls(self):
+        made = {(script, " ".join(argv[:2])) for script, argv in control_room_commands()}
+        for script, needle in (("marcel_journal.py", "init --project"), ("marcel_server.py", "start --project"),
+                               ("marcel_journal.py", "narrate round"), ("marcel_journal.py", "narrate doc"),
+                               ("marcel_journal.py", "chapter 2"),
+                               ("marcel_journal.py", "set status=stopped_after_specs")):
+            with self.subTest(needle=needle):
+                self.assertIn((script, needle), made)
+
+    def test_room_calls_match_the_tool(self):
+        """Every call SKILL.md prescribes is one the server accepts, under the name the hook watches."""
+        actions = set(marcel_mcp.TOOL["inputSchema"]["properties"]["action"]["enum"])
+        calls = room_calls()
+        self.assertEqual({action for action, _ in calls}, actions)
+        for action, args in calls:
+            with self.subTest(action=action, args=args):
+                self.assertTrue(all(isinstance(a, str) for a in args))
+        self.assertEqual(set(fallback_commands()), actions)
+        self.assertEqual(marcel_hook.ROOM_TOOL, ROOM_TOOL)
+        self.assertEqual(f"mcp__plugin_marcel_{next(iter(json.loads((ROOT / '.mcp.json').read_text())['mcpServers']))}"
+                         f"__{marcel_mcp.TOOL['name']}", ROOM_TOOL)
+        self.assertIn(f"select:{ROOM_TOOL}", SKILL)  # a deferred tool is loaded, not taken as absent
+
+    def test_checks_go_through_the_tool(self):
+        checks = [args for action, args in room_calls() if action == "check"]
+        self.assertEqual(checks, [["<output-folder>"], ["<output-folder>", "--self-test"]])
+
+    def test_runtime_paths_exist(self):
+        paths = set(re.findall(r"(?:\.\./)*runtime/\w+\.py", SKILL))
+        self.assertEqual(len(paths), 2, paths)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue((SKILL_DIR / path).is_file(), path)
+
+    def test_commands_parse_with_the_real_parsers(self):
+        narrated = set()
+        for script, argv in control_room_commands():
+            with self.subTest(script=script, argv=argv):
+                args = PARSERS[script]().parse_args(argv)  # exits on an unknown flag or command
+                if args.command == "narrate":
+                    narrated.add(args.type)
+                    self.assertIsInstance(args.data, dict)
+                    self.assertEqual(set(args.data), DATA_KEYS[args.type])
+        self.assertEqual(narrated, set(DATA_KEYS))
+
+    def test_start_always_refreshes_the_settings(self):
+        first = [argv for _, argv in control_room_commands()[:4]]
+        self.assertEqual([argv[0] for argv in first], ["init", "set", "chapter", "start"])
+        self.assertEqual({a.partition("=")[0] for a in first[1] if "=" in a}, {"lang", "mode", "specs_dir"})
+
+    def test_allowed_tools_cover_every_prescribed_command(self):
+        rules, commands = allowed_tools(), prescribed_commands()
+        self.assertGreaterEqual(len(commands), 16)
+        self.assertNotIn("<skill-dir>", SKILL)
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertTrue(any(rule_matches(rule, command) for rule in rules))
+        for needle in ("set status=stopped_early", "--self-test", "marcel_server.py stop"):
+            self.assertTrue(any(needle in command for command in commands), needle)
+
+    def test_allowed_tools_stay_narrow(self):
+        rules = allowed_tools()
+        self.assertEqual(rules, [
+            ROOM_TOOL,
+            f'Bash(python3 "{SKILL_VAR}"/../../runtime/marcel_journal.py *)',
+            f'Bash(python3 "{SKILL_VAR}"/../../runtime/marcel_server.py *)',
+            f'Bash(python3 -I "{SKILL_VAR}"/check.py *)',
+        ])
+        for rule in rules[1:]:
+            self.assertEqual(rule.count("*"), 1, rule)  # only the trailing wildcard
+            self.assertTrue(rule.endswith(" *)"), rule)
+        for command in ("python3 -c 'import os'", "python3 /tmp/marcel_journal.py init",
+                        f'python3 "{SKILL_VAR}"/../../runtime/other.py x', "rm -rf /",
+                        f'python3 "{SKILL_VAR}"/check.py docs', f'python3 -I "{SKILL_VAR}"/check.pyx'):
+            with self.subTest(command=command):
+                self.assertFalse(any(rule_matches(rule, command) for rule in rules))
+
+    def test_no_framework_name(self):
+        self.assertNotIn("bmad", SKILL.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

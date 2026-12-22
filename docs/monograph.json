@@ -67,9 +67,9 @@
         "zh": "需求"
       },
       "v": {
-        "en": "<code>python3</code> · optional <code>mmdc</code>",
-        "fr": "<code>python3</code> · <code>mmdc</code> en option",
-        "zh": "<code>python3</code> · 選用 <code>mmdc</code>"
+        "en": "<code>python3</code>",
+        "fr": "<code>python3</code>",
+        "zh": "<code>python3</code>"
       }
     },
     {
@@ -168,9 +168,9 @@
         {
           "type": "p",
           "t": {
-            "en": "Requires <code>python3</code> for the final check. Optional: <code>mmdc</code> (mermaid-cli) to render the diagrams.",
-            "fr": "Nécessite <code>python3</code> pour le contrôle final. En option : <code>mmdc</code> (mermaid-cli) pour dessiner les diagrammes.",
-            "zh": "最後的檢查需要 <code>python3</code>。選用：<code>mmdc</code>（mermaid-cli）以繪製圖表。"
+            "en": "<code>python3</code> is needed for the checker and the control room; without it Marcel still interviews and writes the documents. Diagrams are checked statically; render them yourself with <code>mmdc</code> (mermaid-cli) if you want images.",
+            "fr": "<code>python3</code> est nécessaire pour le contrôle final et la salle de contrôle ; sans lui, Marcel mène quand même l'entretien et rédige les documents. Les diagrammes sont vérifiés statiquement ; dessinez-les vous-même avec <code>mmdc</code> (mermaid-cli) si vous voulez des images.",
+            "zh": "檢查程式與控制室需要 <code>python3</code>；沒有它，Marcel 仍會進行訪談並撰寫文件。圖表只做靜態檢查；若需要圖片，可自行用 <code>mmdc</code>（mermaid-cli）繪製。"
           }
         }
       ]
@@ -237,9 +237,9 @@
               },
               "p": [
                 {
-                  "en": "Nothing to install on the phone: once Marcel is installed from a computer, it is on your account. Good for the interview and a first draft; questions may come as plain text, with no folder and no final check.",
-                  "fr": "Rien à installer sur le téléphone : une fois Marcel installé depuis un ordinateur, il est sur votre compte. Bien pour l'entretien et un premier jet ; les questions peuvent arriver en texte libre, sans dossier ni contrôle final.",
-                  "zh": "手機上不必安裝：從電腦安裝 Marcel 後，它就在你的帳號裡。適合訪談與初稿；問題可能以純文字出現，沒有資料夾，也沒有最後的檢查。"
+                  "en": "Nothing to install on the phone: once Marcel is installed from a computer, it is on your account. Good for the interview and a first draft; questions may come as plain text, with no folder, no control room and no final check.",
+                  "fr": "Rien à installer sur le téléphone : une fois Marcel installé depuis un ordinateur, il est sur votre compte. Bien pour l'entretien et un premier jet ; les questions peuvent arriver en texte libre, sans dossier, ni salle de contrôle, ni contrôle final.",
+                  "zh": "手機上不必安裝：從電腦安裝 Marcel 後，它就在你的帳號裡。適合訪談與初稿；問題可能以純文字出現，沒有資料夾、控制室，也沒有最後的檢查。"
                 },
                 {
                   "en": "With Dispatch (Pro, Max or Ultra plans), you drive from the phone a Cowork task that runs on your computer, which must stay on with Claude Desktop open.",
@@ -385,6 +385,98 @@
                 "en": "Marcel speaks French, English, Brazilian Portuguese and European Portuguese, and follows the language you write in. The documents follow your project's convention (for example a CLAUDE.md rule) unless you choose otherwise.",
                 "fr": "Marcel parle français, anglais, portugais du Brésil et portugais du Portugal, et suit la langue dans laquelle vous écrivez. Les documents suivent la convention du projet (par exemple une règle du CLAUDE.md), sauf si vous en décidez autrement.",
                 "zh": "Marcel 會說法語、英語、巴西葡萄牙語和歐洲葡萄牙語，並跟隨你使用的語言。文件則依循專案慣例（例如 CLAUDE.md 中的規則），除非你另有指定。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "control-room",
+      "h": {
+        "en": "The control room",
+        "fr": "La salle de contrôle",
+        "zh": "控制室"
+      },
+      "p": {
+        "en": "A local page that shows the run live, from the first question.",
+        "fr": "Une page locale qui montre la séance en direct, dès la première question.",
+        "zh": "一個本機頁面，從第一個問題起即時呈現整個過程。"
+      },
+      "blocks": [
+        {
+          "type": "specs",
+          "items": [
+            {
+              "h": {
+                "en": "What you see",
+                "fr": "Ce que vous voyez",
+                "zh": "你會看到什麼"
+              },
+              "p": {
+                "en": "The interview rounds, the documents as they are written, the agents at work, the commands run and the checker's results. In French, English, Brazilian or European Portuguese. The later chapters appear as upcoming: Marcel still stops after the specs. It needs Claude Code on your computer (terminal, or a local Desktop session): there is none in the claude.ai chat or on the iPhone.",
+                "fr": "Les tours de l'entretien, les documents à mesure qu'ils s'écrivent, les agents au travail, les commandes lancées et les résultats du contrôle. En français, anglais, portugais du Brésil ou du Portugal. Les chapitres suivants apparaissent comme à venir : Marcel s'arrête toujours après les specs. Il faut Claude Code sur votre ordinateur (terminal, ou session locale de l'application Desktop) : elle n'existe ni dans le chat claude.ai ni sur iPhone.",
+                "zh": "訪談的各輪、逐步寫成的文件、正在工作的代理、執行過的指令，以及檢查程式的結果。提供法語、英語、巴西與歐洲葡萄牙語。後續章節顯示為即將推出：Marcel 目前仍在完成規格後停止。需要在你的電腦上使用 Claude Code（終端機或 Desktop 的本機工作階段）：claude.ai 聊天與 iPhone 上沒有控制室。"
+              }
+            },
+            {
+              "h": {
+                "en": "Facts and narration",
+                "fr": "Faits et récit",
+                "zh": "事實與敘述"
+              },
+              "p": {
+                "en": "Agents, commands, written files and the checker's results are recorded by the plugin itself; what Marcel tells you is shown as narration, visibly apart.",
+                "fr": "Agents, commandes, fichiers écrits et résultats du contrôle sont enregistrés par le plugin lui-même ; ce que Marcel raconte est affiché comme un récit, visiblement à part.",
+                "zh": "代理、指令、寫入的檔案與檢查程式的結果由外掛本身記錄；Marcel 所說的內容則以敘述呈現，明顯區分。"
+              }
+            },
+            {
+              "h": {
+                "en": "Asked once",
+                "fr": "Une seule autorisation",
+                "zh": "只詢問一次"
+              },
+              "p": {
+                "en": "Claude Code asks once per project to let Marcel update its control room; Marcel tells you just before. Choose the option that says not to ask again, and it never asks again in that project. The small tool behind it starts with each Claude Code session only when a usable Python 3 is there, and stays idle until Marcel calls it.",
+                "fr": "Claude Code demande une seule fois par projet l'autorisation de laisser Marcel mettre à jour sa salle de contrôle ; Marcel vous prévient juste avant. Choisissez l'option qui dit de ne plus demander : il ne demandera plus dans ce projet. Le petit outil qui s'en charge démarre avec chaque session Claude Code seulement si un Python 3 utilisable est présent, et reste inactif jusqu'à ce que Marcel l'appelle.",
+                "zh": "Claude Code 在每個專案中只會詢問一次，是否允許 Marcel 更新控制室；Marcel 會事先告訴你。選擇「不再詢問」的選項，之後在這個專案中就不會再問。負責此事的小工具只在有可用的 Python 3 時隨每個 Claude Code 工作階段啟動，並在 Marcel 呼叫之前保持閒置。"
+              }
+            },
+            {
+              "h": {
+                "en": "Privacy",
+                "fr": "Confidentialité",
+                "zh": "隱私"
+              },
+              "p": {
+                "en": "The page is served on <code>127.0.0.1</code> only and needs a random key (only a bare <code>/health</code> probe answers without it): it sends nothing off your machine. Its journal stays in <code>.marcel/</code> in your project, with secret-looking values masked in commands.",
+                "fr": "La page n'est servie que sur <code>127.0.0.1</code> et demande une clé aléatoire (seule une sonde <code>/health</code>, sans contenu, répond sans elle) : elle n'envoie rien hors de votre machine. Son journal reste dans <code>.marcel/</code>, dans votre projet, les valeurs ressemblant à des secrets étant masquées dans les commandes.",
+                "zh": "頁面僅在 <code>127.0.0.1</code> 提供，並需要隨機金鑰（僅單純的 <code>/health</code> 探測無需金鑰）：它不會把任何資料傳出你的電腦。其日誌保存在專案的 <code>.marcel/</code> 中，指令裡看似機密的值會被遮蔽。"
+              }
+            },
+            {
+              "h": {
+                "en": "Stopping it",
+                "fr": "L'arrêter",
+                "zh": "如何停止"
+              },
+              "p": {
+                "en": "Marcel's closing report gives the stop command, ready to paste; you can also ask him to stop it. It stops by itself after 4 hours with no page open.",
+                "fr": "Le compte rendu final de Marcel donne la commande d'arrêt, prête à coller ; vous pouvez aussi lui demander de l'arrêter. Elle s'arrête d'elle-même après 4 heures sans page ouverte.",
+                "zh": "Marcel 的結案報告會給出可直接貼上的停止指令；你也可以請他停止。若 4 小時沒有開啟頁面，它會自動停止。"
+              }
+            },
+            {
+              "h": {
+                "en": "Optional",
+                "fr": "Facultative",
+                "zh": "選用"
+              },
+              "p": {
+                "en": "If <code>python3</code> is missing or the page cannot start, Marcel says so in one line and the interview carries on.",
+                "fr": "Si <code>python3</code> manque ou si la page ne peut pas démarrer, Marcel le dit en une ligne et l'entretien continue.",
+                "zh": "如果缺少 <code>python3</code> 或頁面無法啟動，Marcel 會用一句話告知，訪談照常進行。"
               }
             }
           ]
@@ -688,9 +780,9 @@
                 "zh": "會動到我的程式碼嗎？"
               },
               "p": {
-                "en": "No. It writes the specs in <code>docs/specs/</code>, plus one line in tracking files such as CHANGES.md or TODOS.md if your project keeps them.",
-                "fr": "Non. Elle écrit les specs dans <code>docs/specs/</code>, plus une ligne dans les fichiers de suivi comme CHANGES.md ou TODOS.md si votre projet en a.",
-                "zh": "不會。它只在 <code>docs/specs/</code> 寫入規格，若專案有 CHANGES.md 或 TODOS.md 等追蹤檔，會各加一行。"
+                "en": "No. It writes the specs in <code>docs/specs/</code>, plus one line in tracking files such as CHANGES.md or TODOS.md if your project keeps them. The control room keeps its journal in <code>.marcel/</code> and adds that folder to <code>.gitignore</code> if the folder you opened Claude in has a <code>.git</code> or a <code>.gitignore</code>.",
+                "fr": "Non. Elle écrit les specs dans <code>docs/specs/</code>, plus une ligne dans les fichiers de suivi comme CHANGES.md ou TODOS.md si votre projet en a. La salle de contrôle tient son journal dans <code>.marcel/</code> et ajoute ce dossier au <code>.gitignore</code> si le dossier où vous avez ouvert Claude contient un <code>.git</code> ou un <code>.gitignore</code>.",
+                "zh": "不會。它只在 <code>docs/specs/</code> 寫入規格，若專案有 CHANGES.md 或 TODOS.md 等追蹤檔，會各加一行。控制室的日誌保存在 <code>.marcel/</code>；若你開啟 Claude 的資料夾中有 <code>.git</code> 或 <code>.gitignore</code>，該資料夾會加入 <code>.gitignore</code>。"
               }
             },
             {
@@ -712,9 +804,9 @@
                 "zh": "建議的功能不對。"
               },
               "p": {
-                "en": "Choose <b>Correct something</b> at the confirmation and say so. Nothing is written before you choose <b>Generate</b>.",
-                "fr": "Choisissez <b>Corriger quelque chose</b> à la confirmation et dites-le. Rien n'est écrit avant que vous choisissiez <b>Générer</b>.",
-                "zh": "在確認時選擇<b>修正某處</b>並說明。在你選擇<b>產生</b>之前不會寫入任何內容。"
+                "en": "Choose <b>Correct something</b> at the confirmation and say so. No document is written before you choose <b>Generate</b>.",
+                "fr": "Choisissez <b>Corriger quelque chose</b> à la confirmation et dites-le. Aucun document n'est écrit avant que vous choisissiez <b>Générer</b>.",
+                "zh": "在確認時選擇<b>修正某處</b>並說明。在你選擇<b>產生</b>之前不會寫入任何文件。"
               }
             },
             {
