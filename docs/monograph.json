@@ -542,9 +542,9 @@
                 "zh": "審閱"
               },
               "p": {
-                "en": "After the first passing check, a second agent that can only read goes through the seven documents and reports blocking and minor findings. Marcel fixes the blocking ones and runs the checks again. There is one review per run: if it cannot run, the documents stay “not reviewed”, and Marcel says so. A run started after a stopped one starts afresh, with nothing reviewed or checked yet.",
-                "fr": "Après un premier contrôle réussi, un second agent, qui ne peut que lire, parcourt les sept documents et signale des problèmes bloquants ou mineurs. Marcel corrige les bloquants et relance le contrôle. Il y a une seule relecture par séance : si elle ne peut pas avoir lieu, les documents restent « non relus », et Marcel le dit. Une séance lancée après une séance arrêtée repart de zéro : rien n'y est encore relu ni vérifié.",
-                "zh": "第一次檢查通過後，第二個只能讀取的代理會審閱七份文件，列出阻斷性與次要問題。Marcel 修正阻斷性問題並重新檢查。每次執行只審閱一次：若無法進行，文件會維持「未審閱」，Marcel 也會明說。在已停止的執行之後開始的新執行會重新計算：一開始沒有任何文件算是已審閱或已檢查。"
+                "en": "After the first passing check, or without one when the checker cannot run, a second agent that can only read goes through the seven documents and reports blocking and minor findings. Marcel fixes the blocking ones and runs the checks again. There is one review per run: if it cannot run, the documents stay “not reviewed”, and Marcel says so. A run started after a stopped one starts afresh, with nothing reviewed or checked yet.",
+                "fr": "Après un premier contrôle réussi, ou sans contrôle s'il ne peut pas être lancé, un second agent, qui ne peut que lire, parcourt les sept documents et signale des problèmes bloquants ou mineurs. Marcel corrige les bloquants et relance le contrôle. Il y a une seule relecture par séance : si elle ne peut pas avoir lieu, les documents restent « non relus », et Marcel le dit. Une séance lancée après une séance arrêtée repart de zéro : rien n'y est encore relu ni vérifié.",
+                "zh": "第一次檢查通過後（若檢查程式無法執行，則略過檢查），第二個只能讀取的代理會審閱七份文件，列出阻斷性與次要問題。Marcel 修正阻斷性問題並重新檢查。每次執行只審閱一次：若無法進行，文件會維持「未審閱」，Marcel 也會明說。在已停止的執行之後開始的新執行會重新計算：一開始沒有任何文件算是已審閱或已檢查。"
               }
             },
             {
