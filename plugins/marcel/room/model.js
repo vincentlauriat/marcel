@@ -12,6 +12,9 @@ const SPEC_FILES = [
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value) => (typeof value === "string" ? value : null);
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+// the checker's self-test proves the checker, not the documents
+const isSelfTest = (command) => /--self-test\b/.test(command);
 
 function railState(n, chapter) {
   if (n < chapter) return "past";
@@ -46,6 +49,9 @@ export function reduce(snapshotState, events) {
   const doing = new Map(); // agent_id (null is Marcel) -> last command or written path
   const rounds = new Map(); // n -> round
   const proofs = [];
+  const starts = new Map(); // agent_id -> seq of its first start
+  const reviews = new Map(); // agent_id -> {seq, data} of its first well-formed review fact
+  let checkRun = { seq: -Infinity, ok: false }; // last run of the checker on the documents
   // toldSeq and writtenSeq: last doc narration and last file_write of each document
   const docs = SPEC_FILES.map((file) => ({ file, title: null, toldSeq: -Infinity, writtenSeq: -Infinity }));
   // only an explicit "." means the project root
@@ -53,8 +59,9 @@ export function reduce(snapshotState, events) {
   const prefix = specsDir && specsDir !== "." ? `${specsDir}/` : "";
 
   const facts = {
-    agent_start({ agent_id, agent_type }) {
+    agent_start({ agent_id, agent_type }, seq) {
       if (!text(agent_id)) return;
+      starts.set(agent_id, Math.min(seq, starts.get(agent_id) ?? Infinity));
       agents.set(agent_id, { role: text(agent_type) ?? "agent", active: true });
       doing.delete(agent_id);
     },
@@ -66,6 +73,14 @@ export function reduce(snapshotState, events) {
       if (!text(data.command)) return;
       doing.set(data.agent_id ?? null, data.command);
       if (data.tag === "check" || data.tag === "test") proofs.push(proof(seq, data));
+      if (data.tag === "check" && !isSelfTest(data.command) && seq > checkRun.seq) {
+        checkRun = { seq, ok: data.ok === true };
+      }
+    },
+    review(data, seq) {
+      const { agent_id, blocking, minor } = data;
+      if (!text(agent_id) || !isCount(blocking) || !isCount(minor)) return;
+      if (!(reviews.get(agent_id)?.seq < seq)) reviews.set(agent_id, { seq, data });
     },
     file_write({ path, agent_id }, seq) {
       if (!text(path)) return;
@@ -119,6 +134,26 @@ export function reduce(snapshotState, events) {
     if (Object.hasOwn(byType, event.type)) byType[event.type](event.data, event.seq);
   }
 
+  // the latest reviewer decides. It saw the documents as they were when it started: the earliest
+  // of its start and its verdict, so that a reviewer resumed afterwards covers no later write
+  let reviewSeq = -Infinity;
+  let reviewedSince = -Infinity;
+  for (const [agentId, { seq, data }] of reviews) {
+    const { agent_type, blocking, minor } = data;
+    proofs.push({ seq, ok: blocking === 0, kind: "review", blocking, minor, label: text(agent_type) ?? "agent" });
+    if (seq > reviewSeq) {
+      reviewSeq = seq;
+      reviewedSince = Math.min(seq, starts.get(agentId) ?? Infinity);
+    }
+  }
+  // a document never written during the run has not been written since
+  const reviewState = ({ writtenSeq }) => {
+    if (!reviews.size) return "none";
+    return writtenSeq < reviewedSince ? "reviewed" : "revised";
+  };
+  // the checker judges the set as a whole: its last run decides for every document
+  const isChecked = ({ writtenSeq }) => checkRun.ok && checkRun.seq > writtenSeq;
+
   // any status but "active" ends the run (stopped_after_specs, stopped_early…), and so does a
   // stop narration not followed by a resuming one
   const stopped = status !== "active" || stopSeq > resumeSeq;
@@ -144,8 +179,11 @@ export function reduce(snapshotState, events) {
       ...[...agents].map(([id, { role, active }]) => member(id, id, role, active)),
     ],
     rounds: [...rounds.values()].sort((a, b) => a.n - b.n),
-    docs: docs.map((doc) => ({ file: doc.file, title: doc.title, state: docState(doc) })),
-    proofs: proofs.reverse(),
+    docs: docs.map((doc) => ({
+      file: doc.file, title: doc.title, state: docState(doc), review: reviewState(doc), checked: isChecked(doc),
+    })),
+    reviewed: reviews.size > 0,
+    proofs: proofs.sort((a, b) => b.seq - a.seq), // newest first
     coach,
     decision,
     stopped,

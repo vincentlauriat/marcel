@@ -58,7 +58,7 @@ test("doc needs a fact", () => {
     "04-design-brief.md", "05-data-model.md", "06-implementation-plan.md",
   ]);
   assert.ok(empty.every((d) => d.state === "pending" && d.title === null));
-  assert.deepEqual(doc(reduce(state(), [told]), "01-prd.md"), { file: "01-prd.md", title: "PRD", state: "writing" });
+  assert.deepEqual(doc(reduce(state(), [told]), "01-prd.md"), { file: "01-prd.md", title: "PRD", state: "writing", review: "none", checked: false });
   const faked = narration("file_write", { path: "docs/specs/01-prd.md", tool: "Write", agent_id: null });
   assert.equal(doc(reduce(state(), [told, faked]), "01-prd.md").state, "writing");
   assert.equal(doc(reduce(state(), [told, write("docs/specs/01-prd.md")]), "01-prd.md").state, "written");
@@ -69,7 +69,7 @@ test("a doc narration after a write means the document is being rewritten", () =
   const told = narration("doc", { file: "02-trd.md", title: "TRD" });
   const trd = (events) => doc(reduce(state(), events), "02-trd.md");
   assert.equal(trd([first]).state, "written");
-  assert.deepEqual(trd([first, told]), { file: "02-trd.md", title: "TRD", state: "writing" });
+  assert.deepEqual(trd([first, told]), { file: "02-trd.md", title: "TRD", state: "writing", review: "none", checked: false });
   // the seq decides, not the position in the array
   assert.equal(trd([told, first]).state, "writing");
   assert.equal(trd([first, told, write("docs/specs/02-trd.md")]).state, "written");
@@ -174,6 +174,7 @@ test("unknown or malformed entries are ignored, and inputs are left untouched", 
     fact("agent_start", {}), fact("file_write", { path: 4 }), narration("chapter", { n: "2" }),
     narration("round", { title: "no number" }), narration("doc", { file: "secret.md" }),
     narration("coach", { text: 1 }), narration("decision", []), entry("rumour", "stop", {}),
+    fact("review", {}), fact("review", { agent_id: "r", blocking: -1, minor: 0 }),
   ];
   const input = state();
   const copy = structuredClone([input, junk]);
@@ -321,4 +322,135 @@ test("a restarted journal yields exactly the snapshot", () => {
   assert.deepEqual(events.map((x) => x.tag), ["new1", "new2"]);
   // an empty restarted journal too, and malformed entries are dropped
   assert.deepEqual(mergeSnapshot(held, [null, { seq: "x" }], 6), { events: [], restarted: true, lastSeq: 0 });
+});
+
+const SPECS = [
+  "00-overview.md", "01-prd.md", "02-trd.md", "03-user-flows.md",
+  "04-design-brief.md", "05-data-model.md", "06-implementation-plan.md",
+];
+const writeAll = () => SPECS.map((file) => write(`docs/specs/${file}`));
+const reviewerStart = (agent_id = "r1") => fact("agent_start", { agent_id, agent_type: "marcel:spec-reviewer" });
+const review = (extra = {}) => fact("review",
+  { agent_id: "r1", agent_type: "marcel:spec-reviewer", blocking: 0, minor: 2, ok: true, ...extra });
+const reviews = (events) => reduce(state(), events).docs.map((d) => d.review);
+const checks = (events) => reduce(state(), events).docs.map((d) => d.checked);
+const all = (value) => SPECS.map(() => value);
+const allBut = (file, value, other) => SPECS.map((f) => (f === file ? other : value));
+
+test("doc reviewed then revised", () => {
+  const events = [...writeAll(), reviewerStart(), write("docs/specs/01-prd.md", "r0"), review(), write("docs/specs/02-trd.md")];
+  // 01 and 02 were both written after the reviewer started
+  assert.deepEqual(reviews(events), ["reviewed", "revised", "revised", "reviewed", "reviewed", "reviewed", "reviewed"]);
+  const simple = [...writeAll(), reviewerStart(), review(), write("docs/specs/02-trd.md")];
+  assert.deepEqual(reviews(simple), allBut("02-trd.md", "reviewed", "revised"));
+  assert.equal(reduce(state(), simple).reviewed, true);
+});
+
+test("review without start uses the review fact's own seq", () => {
+  const events = [...writeAll(), review(), write("docs/specs/02-trd.md")];
+  assert.deepEqual(reviews(events), allBut("02-trd.md", "reviewed", "revised"));
+});
+
+test("no review fact means none", () => {
+  const events = [...writeAll(), reviewerStart(), fact("agent_stop", { agent_id: "r1", agent_type: "marcel:spec-reviewer" }),
+    narration("review", { agent_id: "r1", agent_type: "marcel:spec-reviewer", blocking: 0, minor: 0, ok: true })];
+  const view = reduce(state(), events);
+  assert.deepEqual(view.docs.map((d) => d.review), all("none"));
+  assert.equal(view.reviewed, false);
+  assert.deepEqual(view.proofs, []);
+});
+
+test("documents never written during the run count as reviewed and checked", () => {
+  const events = [reviewerStart(), review(), command("check")];
+  assert.deepEqual(reviews(events), all("reviewed"));
+  assert.deepEqual(checks(events), all(true));
+});
+
+test("a reviewer restarted after its verdict does not cover later writes", () => {
+  const events = [...writeAll(), reviewerStart(), review(), write("docs/specs/02-trd.md"), reviewerStart()];
+  assert.deepEqual(reviews(events), allBut("02-trd.md", "reviewed", "revised"));
+});
+
+test("checked only after the last write", () => {
+  const events = [...writeAll(), command("check"), write("docs/specs/02-trd.md")];
+  assert.deepEqual(checks(events), allBut("02-trd.md", true, false));
+  assert.deepEqual(checks([...events, command("check")]), all(true));
+  assert.deepEqual(checks(writeAll()), all(false));
+});
+
+test("a later failing check un-checks every document", () => {
+  const events = [...writeAll(), command("check"), command("check", { ok: false })];
+  assert.deepEqual(checks(events), all(false));
+  // a test run and a narration are not checks
+  assert.deepEqual(checks([...writeAll(), command("test"), narration("command", { command: "check", tag: "check", ok: true })]), all(false));
+});
+
+test("self-test never checks a doc", () => {
+  const selfTest = (ok) => command("check", { command: "python3 check.py --self-test", ok });
+  assert.deepEqual(checks([...writeAll(), selfTest(true)]), all(false));
+  // and a failing one does not undo a check of the documents
+  assert.deepEqual(checks([...writeAll(), command("check"), selfTest(false)]), all(true));
+});
+
+test("review proof", () => {
+  const first = command("check");
+  const blocked = review({ blocking: 2, minor: 1, ok: true });
+  const last = command("check");
+  const view = reduce(state(), [first, blocked, last]);
+  assert.deepEqual(view.proofs.map((p) => p.seq), [last.seq, blocked.seq, first.seq]);
+  assert.deepEqual(view.proofs[1],
+    { seq: blocked.seq, ok: false, kind: "review", blocking: 2, minor: 1, label: "marcel:spec-reviewer" });
+  assert.equal(reduce(state(), [review({ ok: false })]).proofs[0].ok, true);
+});
+
+test("two review facts of one agent count once", () => {
+  const events = [...writeAll(), review(), write("docs/specs/02-trd.md"), review({ blocking: 3 })];
+  const view = reduce(state(), events);
+  assert.equal(view.proofs.length, 1);
+  assert.equal(view.proofs[0].blocking, 0);
+  assert.equal(doc(view, "02-trd.md").review, "revised");
+});
+
+test("the latest review of several reviewers decides", () => {
+  const early = [...writeAll(), reviewerStart("r1"), review(), write("docs/specs/02-trd.md")];
+  const later = [...early, reviewerStart("r2"), review({ agent_id: "r2" })];
+  assert.deepEqual(reviews(later), all("reviewed"));
+  assert.equal(reduce(state(), later).proofs.length, 2);
+  // a repeat of the first reviewer's fact does not make it the latest again
+  assert.deepEqual(reviews([...later, review()]), all("reviewed"));
+});
+
+test("malformed review data is ignored and does not use up the agent's turn", () => {
+  const bad = [
+    { agent_id: undefined }, { agent_id: "" }, { agent_id: 4 }, { blocking: -1 }, { minor: -1 },
+    { blocking: 1.5 }, { blocking: "0" }, { minor: null }, { minor: undefined },
+  ].map((extra) => review(extra));
+  const view = reduce(state(), bad);
+  assert.deepEqual([view.reviewed, view.proofs], [false, []]);
+  assert.equal(reduce(state(), [...bad, review({ blocking: 1 })]).proofs[0].blocking, 1);
+});
+
+test("review status does not depend on the order of the array", () => {
+  const events = [...writeAll(), command("check"), reviewerStart(), review(), write("docs/specs/02-trd.md"),
+    command("check", { ok: false }), review({ blocking: 5 }), reviewerStart("r2"), review({ agent_id: "r2" }),
+    write("docs/specs/01-prd.md")];
+  const shuffled = reduce(state(), [...events].reverse());
+  const ordered = reduce(state(), events);
+  assert.deepEqual(shuffled.docs, ordered.docs);
+  assert.deepEqual(shuffled.proofs, ordered.proofs);
+});
+
+test("the review and book strings exist in every language", () => {
+  const keys = [
+    "role.spec-reviewer", "doc.review.none", "doc.review.reviewed", "doc.review.revised", "doc.checked",
+    "proof.review.ok", "proof.review.ko", "proof.review.counts",
+    "book.toc", "book.thread", "book.thread.pick", "book.thread.stories", "book.thread.screens",
+    "book.thread.entities", "book.thread.tasks", "book.thread.code", "book.thread.proof",
+    "book.later", "book.reader.loading", "book.diagram.error",
+  ];
+  for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
+    for (const key of keys) assert.ok(Object.hasOwn(STRINGS[lang], key), `${lang}.${key}`);
+    const counts = t(lang, "proof.review.counts", { blocking: 7, minor: 9 });
+    assert.ok(counts.includes("7") && counts.includes("9"), `${lang}: ${counts}`);
+  }
 });
