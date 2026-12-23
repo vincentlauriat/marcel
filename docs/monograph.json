@@ -433,14 +433,14 @@
             },
             {
               "h": {
-                "en": "Asked once",
-                "fr": "Une seule autorisation",
-                "zh": "只詢問一次"
+                "en": "One prompt for the control room",
+                "fr": "Une autorisation pour la salle de contrôle",
+                "zh": "控制室只詢問一次"
               },
               "p": {
-                "en": "Claude Code asks once per project to let Marcel update its control room; Marcel tells you just before. Choose the option that says not to ask again, and it never asks again in that project. The small tool behind it starts with each Claude Code session only when a usable Python 3 is there, and stays idle until Marcel calls it.",
-                "fr": "Claude Code demande une seule fois par projet l'autorisation de laisser Marcel mettre à jour sa salle de contrôle ; Marcel vous prévient juste avant. Choisissez l'option qui dit de ne plus demander : il ne demandera plus dans ce projet. Le petit outil qui s'en charge démarre avec chaque session Claude Code seulement si un Python 3 utilisable est présent, et reste inactif jusqu'à ce que Marcel l'appelle.",
-                "zh": "Claude Code 在每個專案中只會詢問一次，是否允許 Marcel 更新控制室；Marcel 會事先告訴你。選擇「不再詢問」的選項，之後在這個專案中就不會再問。負責此事的小工具只在有可用的 Python 3 時隨每個 Claude Code 工作階段啟動，並在 Marcel 呼叫之前保持閒置。"
+                "en": "Claude Code asks once per project to let Marcel update its control room; Marcel tells you just before. Choose the option that says not to ask again, and it never asks again in that project. The small tool behind it starts with each Claude Code session only when a usable Python 3 is there, and stays idle until Marcel calls it. What Claude Code asks, if anything, when the reviewer is launched has not been observed yet.",
+                "fr": "Claude Code demande une seule fois par projet l'autorisation de laisser Marcel mettre à jour sa salle de contrôle ; Marcel vous prévient juste avant. Choisissez l'option qui dit de ne plus demander : il ne demandera plus dans ce projet. Le petit outil qui s'en charge démarre avec chaque session Claude Code seulement si un Python 3 utilisable est présent, et reste inactif jusqu'à ce que Marcel l'appelle. Ce que Claude Code demande éventuellement au lancement du relecteur n'a pas encore été observé.",
+                "zh": "Claude Code 在每個專案中只會詢問一次，是否允許 Marcel 更新控制室；Marcel 會事先告訴你。選擇「不再詢問」的選項，之後在這個專案中就不會再問。負責此事的小工具只在有可用的 Python 3 時隨每個 Claude Code 工作階段啟動，並在 Marcel 呼叫之前保持閒置。啟動審閱代理時 Claude Code 是否會詢問、詢問什麼，目前尚未實際觀察。"
               }
             },
             {
@@ -450,9 +450,9 @@
                 "zh": "隱私"
               },
               "p": {
-                "en": "The page is served on <code>127.0.0.1</code> only and needs a random key (only a bare <code>/health</code> probe answers without it): it sends nothing off your machine. Documents are shown without any HTML of their own and without loading remote images. Its journal stays in <code>.marcel/</code> in your project, with secret-looking values masked in commands.",
-                "fr": "La page n'est servie que sur <code>127.0.0.1</code> et demande une clé aléatoire (seule une sonde <code>/health</code>, sans contenu, répond sans elle) : elle n'envoie rien hors de votre machine. Les documents sont affichés sans leur HTML éventuel et sans charger d'image distante. Son journal reste dans <code>.marcel/</code>, dans votre projet, les valeurs ressemblant à des secrets étant masquées dans les commandes.",
-                "zh": "頁面僅在 <code>127.0.0.1</code> 提供，並需要隨機金鑰（僅單純的 <code>/health</code> 探測無需金鑰）：它不會把任何資料傳出你的電腦。文件顯示時不執行其中的 HTML，也不載入遠端圖片。其日誌保存在專案的 <code>.marcel/</code> 中，指令裡看似機密的值會被遮蔽。"
+                "en": "The page is served on <code>127.0.0.1</code> only and needs a random key (only a bare <code>/health</code> probe answers without it): it sends nothing off your machine. HTML written inside a document shows as plain text, and remote images are never loaded. Its journal stays in <code>.marcel/</code> in your project, with secret-looking values masked in commands.",
+                "fr": "La page n'est servie que sur <code>127.0.0.1</code> et demande une clé aléatoire (seule une sonde <code>/health</code>, sans contenu, répond sans elle) : elle n'envoie rien hors de votre machine. Le HTML écrit dans un document s'affiche comme du texte, et les images distantes ne sont jamais chargées. Son journal reste dans <code>.marcel/</code>, dans votre projet, les valeurs ressemblant à des secrets étant masquées dans les commandes.",
+                "zh": "頁面僅在 <code>127.0.0.1</code> 提供，並需要隨機金鑰（僅單純的 <code>/health</code> 探測無需金鑰）：它不會把任何資料傳出你的電腦。文件中寫入的 HTML 只會以純文字顯示，遠端圖片一律不載入。其日誌保存在專案的 <code>.marcel/</code> 中，指令裡看似機密的值會被遮蔽。"
               }
             },
             {
@@ -477,6 +477,18 @@
                 "en": "If <code>python3</code> is missing or the page cannot start, Marcel says so in one line and the interview carries on.",
                 "fr": "Si <code>python3</code> manque ou si la page ne peut pas démarrer, Marcel le dit en une ligne et l'entretien continue.",
                 "zh": "如果缺少 <code>python3</code> 或頁面無法啟動，Marcel 會用一句話告知，訪談照常進行。"
+              }
+            },
+            {
+              "h": {
+                "en": "Under the hood",
+                "fr": "Sous le capot",
+                "zh": "技術組成"
+              },
+              "p": {
+                "en": "Python 3 with its standard library only, and a page in plain JavaScript with no build step. It ships markdown-it 15.1.0 (MIT) to show the documents and Mermaid 11.17.2 (MIT) to draw their diagrams, served by the local server, never from a CDN. Licences of everything they include: <a href=\"https://github.com/vincentlauriat/toolkit/blob/main/plugins/marcel/room/THIRD_PARTY.md\">THIRD_PARTY.md</a>.",
+                "fr": "Python 3 avec sa seule bibliothèque standard, et une page en JavaScript simple, sans étape de construction. Elle embarque markdown-it 15.1.0 (MIT) pour afficher les documents et Mermaid 11.17.2 (MIT) pour dessiner leurs schémas, servis par le serveur local, jamais depuis un CDN. Licences de tout ce qu'ils incluent : <a href=\"https://github.com/vincentlauriat/toolkit/blob/main/plugins/marcel/room/THIRD_PARTY.md\">THIRD_PARTY.md</a>.",
+                "zh": "僅使用 Python 3 標準函式庫，頁面以純 JavaScript 撰寫，無需建置步驟。隨外掛附帶 markdown-it 15.1.0（MIT）用於顯示文件，以及 Mermaid 11.17.2（MIT）用於繪製圖表，由本機伺服器提供，絕不從 CDN 載入。其包含的所有元件授權：<a href=\"https://github.com/vincentlauriat/toolkit/blob/main/plugins/marcel/room/THIRD_PARTY.md\">THIRD_PARTY.md</a>。"
               }
             }
           ]
