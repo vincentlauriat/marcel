@@ -1,6 +1,7 @@
 import json
 import re
 import shlex
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "skills" / "marcel"
 SKILL = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
 sys.path.insert(0, str(ROOT / "runtime"))
+sys.path.insert(0, str(SKILL_DIR))
+TEMPLATES = (SKILL_DIR / "templates.md").read_text(encoding="utf-8")
 
+import check  # noqa: E402
 import marcel_hook  # noqa: E402
 import marcel_journal  # noqa: E402
 import marcel_mcp  # noqa: E402
@@ -46,6 +50,11 @@ def rule_matches(rule: str, command: str) -> bool:
     if pattern.endswith(" *"):
         regex = regex[: -len(r"\ .*")] + r"(?: .*)?"
     return re.fullmatch(regex, command, re.S) is not None
+
+
+def section(title):
+    """Body of an H2 section of SKILL.md."""
+    return SKILL.split(f"\n## {title}\n")[1].split("\n## ")[0]
 
 
 def room_calls(text=SKILL):
@@ -158,6 +167,45 @@ class SkillWiringTest(unittest.TestCase):
                         f'python3 "{SKILL_VAR}"/check.py docs', f'python3 -I "{SKILL_VAR}"/check.pyx'):
             with self.subTest(command=command):
                 self.assertFalse(any(rule_matches(rule, command) for rule in rules))
+
+    def test_review_step(self):
+        self.assertEqual(re.findall(r'subagent_type: "([^"]+)"', SKILL), ["marcel:spec-reviewer"])
+        review = section("Review")
+        for needle in ('subagent_type: "marcel:spec-reviewer"', "one review per run", "cannot be launched",
+                       "never review your own documents", "templates.md", "REVIEW:"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, review)
+        order = [SKILL.index(f"\n## {t}\n") for t in ("Verification (before announcing done)", "Review", "Closing report")]
+        self.assertEqual(order, sorted(order))
+
+    def test_only_commands_allows_reviewer(self):
+        paragraph = next(line for line in SKILL.splitlines() if line.startswith("**Only these commands.**"))
+        self.assertIn("one exception", paragraph)
+        self.assertIn("marcel:spec-reviewer", paragraph)
+        self.assertIn("exploration subagent", paragraph)
+
+    def test_checker_list_matches(self):
+        run = subprocess.run([sys.executable, "-I", str(SKILL_DIR / "check.py"),
+                              str(ROOT / "tests" / "fixtures" / "specs_book"), "--self-test"],
+                             capture_output=True, text=True, check=True)
+        labels = re.findall(r"checker catches: (.+)", run.stdout)
+        self.assertEqual(len(labels), 10)
+        verification = section("Verification (before announcing done)")
+        for label in labels:
+            with self.subTest(label=label):
+                self.assertIn(label, verification)
+
+    def test_templates_book(self):
+        for needle in ("| feature | ID | user benefit | priority |",
+                       "| feature | ID | user benefit | status | priority |",
+                       "(F2)", "(F2, F5)", "purpose paragraph", "plain word"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, TEMPLATES)
+        headings = re.findall(r"(?<!\*)\*(User stories|Récits utilisateurs|Histórias de [^*]+)\*", TEMPLATES)
+        self.assertEqual(len(headings), 4, headings)
+        for heading in headings:
+            with self.subTest(heading=heading):
+                self.assertRegex(heading, check.STORY_HEADING)
 
     def test_no_framework_name(self):
         self.assertNotIn("bmad", SKILL.lower())

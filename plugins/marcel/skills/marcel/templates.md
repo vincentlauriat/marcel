@@ -2,6 +2,11 @@
 
 Section headings for each file. `{{...}}` marks a placeholder to replace — never copy `{{` into a document. Translate headings to the documents' language. Fill every section with concrete content; when a section does not apply (e.g. no auth for a solo local tool), write one line saying so and why — never delete it silently.
 
+**Book format**, for all seven documents:
+- `# Title` on the first line (the only H1), then a purpose paragraph for a non-developer: what the document is for and when to read it. Its first line has at least 40 characters and starts with a plain word, not markup (`*`, `-`, `>`, `|`, `#`, a number). Anything else, such as a "documented on" line, comes after it.
+- Then H2 sections with H3 below, never skipping a level.
+- **Thread ids:** each PRD feature has an id (`F1`, `F2`…). Other text cites it in parentheses, exactly `(F2)` or `(F2, F5)`, never in a name cell.
+
 ---
 
 ## 0. 00-overview.md — Project overview
@@ -26,10 +31,10 @@ Goal: define what the product must do and how success is measured.
 - **Target users** — who they are, what they need (1–3 personas max).
 - **Problem and current solution** — the pain point and what users do today.
 - **Goal and success metric** — the intended outcome and one measurable signal (number + timeframe).
-- **Main features** — table: feature | user benefit | priority (P0/P1/P2). Existing project: feature | user benefit | status | priority. The priority is always the **last** cell; the feature cell holds the bare name only.
+- **Main features** — table: | feature | ID | user benefit | priority | (P0/P1/P2). Existing project: | feature | ID | user benefit | status | priority |. Every row has an id, P2 included, numbered in table order. The ID is always the **second** cell and the priority the **last**; the feature cell holds the bare name only.
 - **Out of scope for v1** — what waits, and why.
-- **User stories** — "As a {{user}}, I want {{action}}, so that {{outcome}}." At least one per P0 and P1 feature.
-- **Acceptance criteria** — "Given {{starting situation}}, when {{action}}, then {{visible result}}." At least one per user story.
+- **User stories** — "As a {{user}}, I want {{action}}, so that {{outcome}}." At least one per P0 and P1 feature, each ending with its `(Fn)`. The checker looks for these citations under this heading, so use a recognised form: *User stories*, *Récits utilisateurs*, *Histórias de usuário* (Brazil), *Histórias de utilizador* (Portugal).
+- **Acceptance criteria** — "Given {{starting situation}}, when {{action}}, then {{visible result}}." At least one per user story, with the same `(Fn)`.
 - **Risks and dependencies** — table: risk | likelihood (low/med/high) | impact | mitigation or fallback. Cover product risks (adoption), technical risks (external API, data quality) and dependencies (third parties, people, deadlines).
 - **Open questions** — numbered decisions the product owner must still make, each with a recommendation. Includes every assumption flagged in the other documents.
 - **Revision log** — table: date | change | documents touched. First row: initial version. Update mode appends a row per revision.
@@ -60,10 +65,10 @@ Goal: make technical choices explicit so the build does not rest on guesses.
 Goal: show every screen, every user path, and what happens on each click.
 
 - **Entry points** — how the user arrives (URL, install, deep link, notification…).
-- **Screen list** — table: screen | purpose | data needed. The first header cell must be *Screen* (translated: *Écran*, *Tela* in Brazilian docs, *Ecrã* in European Portuguese docs): the checker reads screen names from this table only. Surfaces without UI that a feature relies on (job log, API client, MCP client) go here too, purpose starting "non-visual".
+- **Screen list** — table: screen | purpose | data needed. The first header cell must be *Screen* (translated: *Écran*, *Tela* in Brazilian docs, *Ecrã* in European Portuguese docs): the checker reads screen names from this table only. Surfaces without UI that a feature relies on (job log, API client, MCP client) go here too, purpose starting "non-visual". A screen that serves a feature cites its `(Fn)` in the purpose cell.
 - **Main path** — `{{start screen}} -> {{action}} -> {{next screen}} -> {{success state}}`.
 - **Alternative paths** — cancel, edit, go back, skip.
-- **Action details** — for each action: trigger, validation, loading state, success state, error state, next screen (a table per screen works well).
+- **Action details** — for each action: trigger, validation, loading state, success state, error state, next screen (a table per screen works well). A row that serves a feature cites its `(Fn)`.
 - **Navigation rules** — tabs, back-button behavior, deep links.
 - **Empty and blocked states** — no data, permission denied, offline.
 - **First use** — onboarding and account creation.
@@ -91,8 +96,8 @@ Goal: give the app a coherent, easy-to-use visual direction.
 
 Goal: define stored data, how it links, and who can access it.
 
-- **Entities** — one line per entity, in the exact format `- **EntityName** — what it represents.` (the verification parses this). A boolean or small attribute (e.g. a favorite flag) is a field, not an entity.
-- **Tables / collections** — for each: name; fields and types; required fields; default values; indexes (a table per entity).
+- **Entities** — one line per entity, in the exact format `- **EntityName** — what it represents.` (the verification parses this). A boolean or small attribute (e.g. a favorite flag) is a field, not an entity. When the entity serves a feature, cite `(Fn)` after the `—`.
+- **Tables / collections** — for each: name; fields and types; required fields; default values; indexes (a table per entity). A row that serves a feature cites its `(Fn)`.
 - **Relations** — one-to-one, one-to-many, many-to-many, foreign keys (an ER diagram in Mermaid is welcome).
 - **Data ownership** — which records belong to which users or teams.
 - **Authentication flow** — sign-up, sign-in, reset, session duration.
@@ -114,13 +119,13 @@ Goal: give the AI agent a build order with checkpoints.
 - **Step 5, quality** — error handling, accessibility, security, performance.
 - **Step 6, go-live** — test plan, deployment, rollback, monitoring.
 
-Give each task an id (`E2.1` = step 2, task 1) so other rows can depend on it; in update mode, finished tasks stay, marked done.
+Give each task an id (`E2.1` = step 2, task 1), at the start of the first cell of its row, so other rows can depend on it; in update mode, finished tasks stay, marked done.
 
-Under each step heading, give an **estimated effort** (order of magnitude in days or sessions, flagged as a hypothesis). For each task, a table row: task | owner or agent | inputs | deliverable | done criterion | depends on.
+Under each step heading, give an **estimated effort** (order of magnitude in days or sessions, flagged as a hypothesis). For each task, a table row: task | owner or agent | inputs | deliverable | done criterion | depends on. A task that serves a feature cites its `(Fn)`.
 
 In existing-project mode, steps cover only the gap between the code and the PRD; shipped features appear in the traceability table with the *existing* marker and the path in Tasks (`existing: path`; other languages in SKILL.md's marker table).
 
-**Traceability** (required, at the end) — one row per P0 and P1 feature, names copied verbatim from the PRD:
+**Traceability** (required, at the end) — one row per P0 and P1 feature, names copied verbatim from the PRD (bare, without id):
 
 Several screens, entities or tasks in one cell are separated by `, ` and written with their exact names.
 
