@@ -178,6 +178,12 @@ class SkillWiringTest(unittest.TestCase):
         order = [SKILL.index(f"\n## {t}\n") for t in ("Verification (before announcing done)", "Review", "Closing report")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_templates_are_read_inside_the_project(self):
+        # reading the plugin's own folder makes Claude Code ask the user; the project's copy does not
+        for text in (section("Overview"), section("Review")):
+            self.assertIn("`<project>/.marcel/templates.md`", text)
+        self.assertIn("only when that copy is missing", section("Overview"))
+
     def test_the_run_ends_without_python(self):
         room = section("Control room")
         self.assertIn("known to be missing", room)

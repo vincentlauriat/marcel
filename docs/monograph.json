@@ -265,9 +265,9 @@
         {
           "type": "p",
           "t": {
-            "en": "Earlier versions were tested with Claude Code in the terminal. The book and the review, new in 1.6, have not been tried in a live run yet, in the terminal or elsewhere. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
-            "fr": "Les versions précédentes ont été testées avec Claude Code dans le terminal. Le livre et la relecture, nouveaux en 1.6, n'ont pas encore été essayés en conditions réelles, ni dans le terminal ni ailleurs. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
-            "zh": "先前的版本已在終端機中的 Claude Code 測試。1.6 新增的書本檢視與審閱尚未在實際執行中試用，不論在終端機或其他環境。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
+            "en": "Tested with Claude Code in the terminal, including the book and the review, new in 1.6. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
+            "fr": "Testé avec Claude Code dans le terminal, y compris le livre et la relecture, nouveaux en 1.6. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
+            "zh": "已在終端機中的 Claude Code 測試，包括 1.6 新增的書本檢視與審閱。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
           }
         }
       ]
@@ -438,9 +438,9 @@
                 "zh": "控制室只詢問一次"
               },
               "p": {
-                "en": "Claude Code asks once per project to let Marcel update its control room; Marcel tells you just before. Choose the option that says not to ask again, and it never asks again in that project. The small tool behind it starts with each Claude Code session only when a usable Python 3 is there, and stays idle until Marcel calls it. What Claude Code asks, if anything, when the reviewer is launched has not been observed yet.",
-                "fr": "Claude Code demande une seule fois par projet l'autorisation de laisser Marcel mettre à jour sa salle de contrôle ; Marcel vous prévient juste avant. Choisissez l'option qui dit de ne plus demander : il ne demandera plus dans ce projet. Le petit outil qui s'en charge démarre avec chaque session Claude Code seulement si un Python 3 utilisable est présent, et reste inactif jusqu'à ce que Marcel l'appelle. Ce que Claude Code demande éventuellement au lancement du relecteur n'a pas encore été observé.",
-                "zh": "Claude Code 在每個專案中只會詢問一次，是否允許 Marcel 更新控制室；Marcel 會事先告訴你。選擇「不再詢問」的選項，之後在這個專案中就不會再問。負責此事的小工具只在有可用的 Python 3 時隨每個 Claude Code 工作階段啟動，並在 Marcel 呼叫之前保持閒置。啟動審閱代理時 Claude Code 是否會詢問、詢問什麼，目前尚未實際觀察。"
+                "en": "Claude Code asks once per project to let Marcel update its control room; Marcel tells you just before. Choose the option that says not to ask again, and it never asks again in that project. The small tool behind it starts with each Claude Code session only when a usable Python 3 is there, and stays idle until Marcel calls it. Launching the reviewer asked nothing in our terminal run. Claude Code also asks before it writes the documents, as for any file, unless you let it accept edits for the session.",
+                "fr": "Claude Code demande une seule fois par projet l'autorisation de laisser Marcel mettre à jour sa salle de contrôle ; Marcel vous prévient juste avant. Choisissez l'option qui dit de ne plus demander : il ne demandera plus dans ce projet. Le petit outil qui s'en charge démarre avec chaque session Claude Code seulement si un Python 3 utilisable est présent, et reste inactif jusqu'à ce que Marcel l'appelle. Le lancement du relecteur n'a rien demandé lors de notre essai dans le terminal. Claude Code demande aussi avant d'écrire les documents, comme pour tout fichier, sauf si vous acceptez les modifications pour la session.",
+                "zh": "Claude Code 在每個專案中只會詢問一次，是否允許 Marcel 更新控制室；Marcel 會事先告訴你。選擇「不再詢問」的選項，之後在這個專案中就不會再問。負責此事的小工具只在有可用的 Python 3 時隨每個 Claude Code 工作階段啟動，並在 Marcel 呼叫之前保持閒置。在我們的終端機實測中，啟動審閱代理時沒有任何詢問。寫入文件前 Claude Code 也會詢問，如同任何檔案，除非你允許在該工作階段中接受編輯。"
               }
             },
             {

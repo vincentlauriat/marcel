@@ -21,6 +21,7 @@ JOURNAL = "journal.jsonl"
 STATE = "state.json"
 LOCK = "journal.lock"
 KINDS = ("fact", "narration")
+TEMPLATES = Path(__file__).resolve().parents[1] / "skills" / "marcel" / "templates.md"
 
 
 def _now(timespec: str = "seconds") -> str:
@@ -57,15 +58,27 @@ def _require_state(project: Path) -> dict:
     return state
 
 
-def _write_state(project: Path, state: dict) -> None:
-    fd, tmp = tempfile.mkstemp(dir=project / MARCEL_DIR, prefix=STATE, suffix=".tmp")
+def _replace(path: Path, content: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(state, fh)
-        os.replace(tmp, project / MARCEL_DIR / STATE)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+        os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def _write_state(project: Path, state: dict) -> None:
+    _replace(project / MARCEL_DIR / STATE, json.dumps(state).encode("utf-8"))
+
+
+def _copy_templates(run_dir: Path) -> None:
+    """Put the templates in the project: Claude Code asks the user before reading the plugin's folder."""
+    try:
+        _replace(run_dir / TEMPLATES.name, TEMPLATES.read_bytes())
+    except OSError:
+        pass  # Marcel then reads the plugin's own file
 
 
 def _ignore_marcel_dir(project: Path) -> None:
@@ -118,6 +131,7 @@ def init_run(project: Path, lang: str, mode: str, specs_dir: str = "docs/specs")
     with _locked(project):
         _ignore_run_dir(run_dir)
         _ignore_marcel_dir(project)
+        _copy_templates(run_dir)
         state = load_state(project)
         if state:
             if state.get("status") != "active":  # first, so that no run is active without its mark

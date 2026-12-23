@@ -142,6 +142,29 @@ class JournalTest(unittest.TestCase):
         mj.init_run(self.p, "fr", "new")
         self.assertEqual((self.p / ".marcel" / ".gitignore").read_text(), "*\n")
 
+    def test_init_puts_the_templates_in_the_project(self):
+        source = (Path(mj.__file__).parents[1] / "skills" / "marcel" / "templates.md").read_bytes()
+        copy = self.p / ".marcel" / "templates.md"
+        mj.init_run(self.p, "fr", "new")
+        self.assertEqual(copy.read_bytes(), source)
+        copy.write_text("from an older version")  # a resumed run gets the current ones
+        mj.init_run(self.p, "fr", "new")
+        self.assertEqual(copy.read_bytes(), source)
+        outside = self.p / "outside.md"
+        outside.write_text("mine")
+        copy.unlink()
+        copy.symlink_to(outside)  # replaced, never written through
+        mj.init_run(self.p, "fr", "new")
+        self.assertEqual(outside.read_text(), "mine")
+        self.assertEqual(copy.read_bytes(), source)
+
+    def test_init_works_without_the_templates(self):
+        original = mj.TEMPLATES
+        self.addCleanup(setattr, mj, "TEMPLATES", original)
+        mj.TEMPLATES = self.p / "missing.md"
+        self.assertEqual(mj.init_run(self.p, "fr", "new")["status"], "active")
+        self.assertFalse((self.p / ".marcel" / "templates.md").exists())
+
     def test_init_unbinds_the_session(self):
         state = mj.init_run(self.p, "fr", "new")
         self.assertIsNone(state["session_id"])
