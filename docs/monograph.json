@@ -141,9 +141,9 @@
         "zh": "你會得到"
       },
       "p": {
-        "en": "Seven Markdown files in <code>docs/specs/</code>: an overview, a PRD, a TRD, user flows, a design brief, a data model and an implementation plan — with consistent names, flagged assumptions, and a final automatic check.",
-        "fr": "Sept fichiers Markdown dans <code>docs/specs/</code> : une présentation, un PRD, un TRD, les parcours utilisateur, un brief de design, un modèle de données et un plan d'implémentation — avec des noms cohérents, des hypothèses signalées et un contrôle automatique final.",
-        "zh": "<code>docs/specs/</code> 中的七份 Markdown 檔案：總覽、PRD、TRD、使用者流程、設計簡報、資料模型與實作計畫——名稱一致、假設皆有標記，並經過最後的自動檢查。"
+        "en": "Seven Markdown files in <code>docs/specs/</code>: an overview, a PRD, a TRD, user flows, a design brief, a data model and an implementation plan — with consistent names, flagged assumptions, an automatic check and a review by a second agent.",
+        "fr": "Sept fichiers Markdown dans <code>docs/specs/</code> : une présentation, un PRD, un TRD, les parcours utilisateur, un brief de design, un modèle de données et un plan d'implémentation — avec des noms cohérents, des hypothèses signalées un contrôle automatique et une relecture par un second agent.",
+        "zh": "<code>docs/specs/</code> 中的七份 Markdown 檔案：總覽、PRD、TRD、使用者流程、設計簡報、資料模型與實作計畫——名稱一致、假設皆有標記，並經過自動檢查，再由第二個代理審閱。"
       }
     }
   ],
@@ -168,9 +168,9 @@
         {
           "type": "p",
           "t": {
-            "en": "<code>python3</code> is needed for the checker and the control room; without it Marcel still interviews and writes the documents. Diagrams are checked statically; render them yourself with <code>mmdc</code> (mermaid-cli) if you want images.",
-            "fr": "<code>python3</code> est nécessaire pour le contrôle final et la salle de contrôle ; sans lui, Marcel mène quand même l'entretien et rédige les documents. Les diagrammes sont vérifiés statiquement ; dessinez-les vous-même avec <code>mmdc</code> (mermaid-cli) si vous voulez des images.",
-            "zh": "檢查程式與控制室需要 <code>python3</code>；沒有它，Marcel 仍會進行訪談並撰寫文件。圖表只做靜態檢查；若需要圖片，可自行用 <code>mmdc</code>（mermaid-cli）繪製。"
+            "en": "<code>python3</code> is needed for the checker and the control room; without it Marcel still interviews and writes the documents. Diagrams are checked statically and drawn in the control room; use <code>mmdc</code> (mermaid-cli) if you want image files.",
+            "fr": "<code>python3</code> est nécessaire pour le contrôle final et la salle de contrôle ; sans lui, Marcel mène quand même l'entretien et rédige les documents. Les diagrammes sont vérifiés statiquement et dessinés dans la salle de contrôle ; utilisez <code>mmdc</code> (mermaid-cli) si vous voulez des fichiers image.",
+            "zh": "檢查程式與控制室需要 <code>python3</code>；沒有它，Marcel 仍會進行訪談並撰寫文件。圖表會做靜態檢查，並在控制室中繪出；若需要圖片檔，可用 <code>mmdc</code>（mermaid-cli）。"
           }
         }
       ]
@@ -414,9 +414,9 @@
                 "zh": "你會看到什麼"
               },
               "p": {
-                "en": "The interview rounds, the documents as they are written, the agents at work, the commands run and the checker's results. In French, English, Brazilian or European Portuguese. The later chapters appear as upcoming: Marcel still stops after the specs. It needs Claude Code on your computer (terminal, or a local Desktop session): there is none in the claude.ai chat or on the iPhone.",
-                "fr": "Les tours de l'entretien, les documents à mesure qu'ils s'écrivent, les agents au travail, les commandes lancées et les résultats du contrôle. En français, anglais, portugais du Brésil ou du Portugal. Les chapitres suivants apparaissent comme à venir : Marcel s'arrête toujours après les specs. Il faut Claude Code sur votre ordinateur (terminal, ou session locale de l'application Desktop) : elle n'existe ni dans le chat claude.ai ni sur iPhone.",
-                "zh": "訪談的各輪、逐步寫成的文件、正在工作的代理、執行過的指令，以及檢查程式的結果。提供法語、英語、巴西與歐洲葡萄牙語。後續章節顯示為即將推出：Marcel 目前仍在完成規格後停止。需要在你的電腦上使用 Claude Code（終端機或 Desktop 的本機工作階段）：claude.ai 聊天與 iPhone 上沒有控制室。"
+                "en": "The interview rounds, the documents as they are written, the agents at work, the commands run, and the results of the checker and of the review. In French, English, Brazilian or European Portuguese. The later chapters appear as upcoming: Marcel still stops after the specs. It needs Claude Code on your computer (terminal, or a local Desktop session): there is none in the claude.ai chat or on the iPhone.",
+                "fr": "Les tours de l'entretien, les documents à mesure qu'ils s'écrivent, les agents au travail, les commandes lancées et les résultats du contrôle et de la relecture. En français, anglais, portugais du Brésil ou du Portugal. Les chapitres suivants apparaissent comme à venir : Marcel s'arrête toujours après les specs. Il faut Claude Code sur votre ordinateur (terminal, ou session locale de l'application Desktop) : elle n'existe ni dans le chat claude.ai ni sur iPhone.",
+                "zh": "訪談的各輪、逐步寫成的文件、正在工作的代理、執行過的指令，以及檢查程式與審閱的結果。提供法語、英語、巴西與歐洲葡萄牙語。後續章節顯示為即將推出：Marcel 目前仍在完成規格後停止。需要在你的電腦上使用 Claude Code（終端機或 Desktop 的本機工作階段）：claude.ai 聊天與 iPhone 上沒有控制室。"
               }
             },
             {
@@ -426,9 +426,9 @@
                 "zh": "事實與敘述"
               },
               "p": {
-                "en": "Agents, commands, written files and the checker's results are recorded by the plugin itself; what Marcel tells you is shown as narration, visibly apart.",
-                "fr": "Agents, commandes, fichiers écrits et résultats du contrôle sont enregistrés par le plugin lui-même ; ce que Marcel raconte est affiché comme un récit, visiblement à part.",
-                "zh": "代理、指令、寫入的檔案與檢查程式的結果由外掛本身記錄；Marcel 所說的內容則以敘述呈現，明顯區分。"
+                "en": "Agents, commands, written files, the checker's results and the review's verdict are recorded by the plugin itself; what Marcel tells you is shown as narration, visibly apart.",
+                "fr": "Agents, commandes, fichiers écrits, résultats du contrôle et verdict de la relecture sont enregistrés par le plugin lui-même ; ce que Marcel raconte est affiché comme un récit, visiblement à part.",
+                "zh": "代理、指令、寫入的檔案、檢查程式的結果與審閱結論由外掛本身記錄；Marcel 所說的內容則以敘述呈現，明顯區分。"
               }
             },
             {
@@ -450,9 +450,9 @@
                 "zh": "隱私"
               },
               "p": {
-                "en": "The page is served on <code>127.0.0.1</code> only and needs a random key (only a bare <code>/health</code> probe answers without it): it sends nothing off your machine. Its journal stays in <code>.marcel/</code> in your project, with secret-looking values masked in commands.",
-                "fr": "La page n'est servie que sur <code>127.0.0.1</code> et demande une clé aléatoire (seule une sonde <code>/health</code>, sans contenu, répond sans elle) : elle n'envoie rien hors de votre machine. Son journal reste dans <code>.marcel/</code>, dans votre projet, les valeurs ressemblant à des secrets étant masquées dans les commandes.",
-                "zh": "頁面僅在 <code>127.0.0.1</code> 提供，並需要隨機金鑰（僅單純的 <code>/health</code> 探測無需金鑰）：它不會把任何資料傳出你的電腦。其日誌保存在專案的 <code>.marcel/</code> 中，指令裡看似機密的值會被遮蔽。"
+                "en": "The page is served on <code>127.0.0.1</code> only and needs a random key (only a bare <code>/health</code> probe answers without it): it sends nothing off your machine. Documents are shown without any HTML of their own and without loading remote images. Its journal stays in <code>.marcel/</code> in your project, with secret-looking values masked in commands.",
+                "fr": "La page n'est servie que sur <code>127.0.0.1</code> et demande une clé aléatoire (seule une sonde <code>/health</code>, sans contenu, répond sans elle) : elle n'envoie rien hors de votre machine. Les documents sont affichés sans leur HTML éventuel et sans charger d'image distante. Son journal reste dans <code>.marcel/</code>, dans votre projet, les valeurs ressemblant à des secrets étant masquées dans les commandes.",
+                "zh": "頁面僅在 <code>127.0.0.1</code> 提供，並需要隨機金鑰（僅單純的 <code>/health</code> 探測無需金鑰）：它不會把任何資料傳出你的電腦。文件顯示時不執行其中的 HTML，也不載入遠端圖片。其日誌保存在專案的 <code>.marcel/</code> 中，指令裡看似機密的值會被遮蔽。"
               }
             },
             {
@@ -478,6 +478,81 @@
                 "fr": "Si <code>python3</code> manque ou si la page ne peut pas démarrer, Marcel le dit en une ligne et l'entretien continue.",
                 "zh": "如果缺少 <code>python3</code> 或頁面無法啟動，Marcel 會用一句話告知，訪談照常進行。"
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "h": {
+        "en": "The book and the review",
+        "fr": "Le livre et la relecture",
+        "zh": "規格書與審閱"
+      },
+      "p": {
+        "en": "Read the specs in the control room, and see what has been proven about them.",
+        "fr": "Lisez les specs dans la salle de contrôle, et voyez ce qui est prouvé à leur sujet.",
+        "zh": "在控制室中閱讀規格，並查看哪些內容已有證明。"
+      },
+      "blocks": [
+        {
+          "type": "specs",
+          "items": [
+            {
+              "h": {
+                "en": "Reading",
+                "fr": "Lire",
+                "zh": "閱讀"
+              },
+              "p": {
+                "en": "Once a document exists, the second chapter shows the specs as a book: a table of contents, and a reader with its diagrams drawn. It follows the document Marcel is writing until you start reading; <b>Follow the writing live</b> takes you back.",
+                "fr": "Dès qu'un document existe, le deuxième chapitre présente les specs comme un livre : un sommaire, et un lecteur qui dessine les schémas. Il suit le document que Marcel écrit jusqu'à ce que vous commenciez à lire ; <b>Suivre l'écriture en direct</b> vous y ramène.",
+                "zh": "只要有文件存在，第二章就會把規格呈現為一本書：目錄，加上會繪出圖表的閱讀區。閱讀區會跟隨 Marcel 正在撰寫的文件，直到你開始閱讀；按 <b>Follow the writing live</b>（即時跟隨撰寫）即可返回。"
+              }
+            },
+            {
+              "h": {
+                "en": "Following one feature",
+                "fr": "Suivre une fonctionnalité",
+                "zh": "追蹤單一功能"
+              },
+              "p": {
+                "en": "Pick a feature to see its thread: user stories, screens, data and tasks, as the documents give them. Code and proof come after the build, which Marcel does not do yet; for a shipped feature, the thread only quotes the path the plan gives. Specs without feature ids have a thread too, without its user stories.",
+                "fr": "Choisissez une fonctionnalité pour voir son fil : récits d'usage, écrans, données et tâches, tels que les documents les donnent. Le code et la preuve viendront après la construction, que Marcel ne fait pas encore ; pour une fonctionnalité déjà livrée, le fil se contente de citer le chemin indiqué par le plan. Des specs sans identifiants ont aussi un fil, sans les récits d'usage.",
+                "zh": "選擇一項功能即可查看它的脈絡：文件所載的使用者故事、畫面、資料與任務。程式碼與證明要等到建置之後，而 Marcel 目前還不做建置；已交付的功能只會引用計畫中列出的路徑。沒有功能代號的規格也有脈絡，但不含使用者故事。"
+              }
+            },
+            {
+              "h": {
+                "en": "The review",
+                "fr": "La relecture",
+                "zh": "審閱"
+              },
+              "p": {
+                "en": "After the first passing check, a second agent that can only read goes through the seven documents and reports blocking and minor findings. Marcel fixes the blocking ones and runs the checks again. There is one review per run: if it cannot run, the documents stay “not reviewed”, and Marcel says so.",
+                "fr": "Après un premier contrôle réussi, un second agent, qui ne peut que lire, parcourt les sept documents et signale des problèmes bloquants ou mineurs. Marcel corrige les bloquants et relance le contrôle. Il y a une seule relecture par séance : si elle ne peut pas avoir lieu, les documents restent « non relus », et Marcel le dit.",
+                "zh": "第一次檢查通過後，第二個只能讀取的代理會審閱七份文件，列出阻斷性與次要問題。Marcel 修正阻斷性問題並重新檢查。每次執行只審閱一次：若無法進行，文件會維持「未審閱」，Marcel 也會明說。"
+              }
+            },
+            {
+              "h": {
+                "en": "Three marks per document",
+                "fr": "Trois marques par document",
+                "zh": "每份文件的三個標記"
+              },
+              "p": [
+                {
+                  "en": "Writing: to come, being written, written, or already there. Review: not reviewed, reviewed, or changed since review. Check: not checked, checked, check failed, or changed since check.",
+                  "fr": "Écriture : à venir, en cours d'écriture, écrit ou déjà là. Relecture : non relu, relu ou modifié depuis la relecture. Contrôle : non vérifié, vérifié, vérification échouée ou modifié depuis la vérification.",
+                  "zh": "撰寫：to come（待撰寫）、being written（撰寫中）、written（已撰寫）或 already there（原已存在）。審閱：not reviewed（未審閱）、reviewed（已審閱）或 changed since review（審閱後已修改）。檢查：not checked（未檢查）、checked（已檢查）、check failed（檢查未通過）或 changed since check（檢查後已修改）。控制室介面沒有中文版。"
+                },
+                {
+                  "en": "“Reviewed” means the reviewer has seen the current text, not that it approved it: read its result in the proofs.",
+                  "fr": "« Relu » veut dire que le relecteur a vu le texte actuel, pas qu'il l'a approuvé : son résultat se lit dans les preuves.",
+                  "zh": "「已審閱」表示審閱代理看過目前的內容，而不是認可它：結果請看證明區。"
+                }
+              ]
             }
           ]
         }
@@ -530,9 +605,9 @@
               "zh": "檢視確認摘要，然後回答<b>產生</b>或<b>修正某處</b>。"
             },
             {
-              "en": "The seven files are written and checked. You get the file list, the top open questions and the next step.",
-              "fr": "Les sept fichiers sont écrits puis vérifiés. Vous recevez la liste des fichiers, les principales questions ouvertes et l'étape suivante.",
-              "zh": "七份檔案寫入並經過檢查。你會收到檔案清單、最重要的待決問題，以及下一步。"
+              "en": "The seven files are written and checked, then a second agent reads them. Marcel fixes what blocks and checks again. You get the file list, the top open questions, the minor findings left open and the next step.",
+              "fr": "Les sept fichiers sont écrits et vérifiés, puis un second agent les relit. Marcel corrige ce qui bloque et relance le contrôle. Vous recevez la liste des fichiers, les principales questions ouvertes, les remarques mineures restées ouvertes et l'étape suivante.",
+              "zh": "七份檔案寫入並經過檢查，接著由第二個代理審閱。Marcel 修正阻斷性問題並再次檢查。你會收到檔案清單、最重要的待決問題、尚未處理的次要意見，以及下一步。"
             }
           ]
         },
@@ -603,7 +678,7 @@
         },
         {
           "type": "pre",
-          "code": "| Feature       | Benefit                   | Status  | Priority |\n|---------------|---------------------------|---------|----------|\n| Daily report  | See yesterday at a glance | shipped | P0       |\n| Export to CSV | Share with finance        | planned | P1       |\n\nDaily report runs at 06:00 UTC\n*(observed: src/jobs/report.ts)*"
+          "code": "| Feature       | ID | Benefit                   | Status  | Priority |\n|---------------|----|---------------------------|---------|----------|\n| Daily report  | F1 | See yesterday at a glance | shipped | P0       |\n| Export to CSV | F2 | Share with finance        | planned | P1       |\n\nDaily report runs at 06:00 UTC\n*(observed: src/jobs/report.ts)*"
         },
         {
           "type": "p",
@@ -727,9 +802,9 @@
               "zh": "確認差異：哪些改變，以及哪些會連帶影響其他文件。"
             },
             {
-              "en": "Files are edited in place; numbers stay stable; removed items are struck through with the date; the PRD's revision log gets a line.",
-              "fr": "Les fichiers sont modifiés sur place ; les numéros restent stables ; les éléments retirés sont barrés avec la date ; le journal des révisions du PRD reçoit une ligne.",
-              "zh": "檔案就地編輯；編號保持不變；移除的項目以刪除線並註明日期；PRD 的修訂紀錄新增一行。"
+              "en": "Files are edited in place; numbers and feature ids stay stable (specs written without ids keep that format unless you ask); removed items are struck through with the date; the PRD's revision log gets a line.",
+              "fr": "Les fichiers sont modifiés sur place ; les numéros et les identifiants de fonctionnalité restent stables (des specs écrites sans identifiants gardent ce format, sauf demande de votre part) ; les éléments retirés sont barrés avec la date ; le journal des révisions du PRD reçoit une ligne.",
+              "zh": "檔案就地編輯；編號與功能代號保持不變（沒有功能代號的舊規格維持原格式，除非你要求）；移除的項目以刪除線並註明日期；PRD 的修訂紀錄新增一行。"
             }
           ]
         }
@@ -751,14 +826,14 @@
         {
           "type": "p",
           "t": {
-            "en": "A shipped script checks that the seven files exist, the overview links the six others, no placeholder remains, every P0/P1 feature has a traceability row with known screens and entities, every entity appears in the access rules, and Mermaid blocks are well formed. Its self-test then breaks copies of your documents on purpose and must catch every break.",
-            "fr": "Un script fourni vérifie que les sept fichiers existent, que la présentation renvoie aux six autres, qu'aucun trou ne reste, que chaque fonctionnalité P0/P1 a sa ligne de traçabilité avec des écrans et entités connus, que chaque entité figure dans les règles d'accès, et que les blocs Mermaid sont bien formés. Son autotest casse ensuite volontairement des copies de vos documents et doit détecter chaque casse.",
-            "zh": "隨附的腳本會檢查七份檔案是否存在、總覽是否連結其他六份、是否仍有空白、每個 P0/P1 功能是否有可追溯性列且畫面與實體皆已定義、每個實體是否出現在存取規則中，以及 Mermaid 區塊格式是否正確。接著其自我測試會刻意破壞你文件的副本，且必須抓出每一處破壞。"
+            "en": "A shipped script checks that the seven files exist, the overview links the six others, no placeholder remains, every P0/P1 feature has a traceability row with known screens and entities, every task id of the traceability table is defined in the plan, every entity appears in the access rules, and Mermaid blocks are well formed. In new specs it also checks feature ids (present, unique, known where cited, each P0/P1 id cited by a user story), heading levels, and the purpose paragraph that opens each document; specs written by earlier versions, without ids, stay valid. Its self-test then breaks copies of your documents on purpose and must catch every break: 10 on new specs, 6 on the older format.",
+            "fr": "Un script fourni vérifie que les sept fichiers existent, que la présentation renvoie aux six autres, qu'aucun trou ne reste, que chaque fonctionnalité P0/P1 a sa ligne de traçabilité avec des écrans et entités connus, que chaque tâche citée dans la traçabilité est définie dans le plan, que chaque entité figure dans les règles d'accès, et que les blocs Mermaid sont bien formés. Dans les nouvelles specs, il vérifie aussi les identifiants de fonctionnalité (présents, uniques, connus là où ils sont cités, chaque identifiant P0/P1 cité par un récit d'usage), les niveaux de titres et le paragraphe d'objet qui ouvre chaque document ; les specs écrites par les versions précédentes, sans identifiants, restent valides. Son autotest casse ensuite volontairement des copies de vos documents et doit détecter chaque casse : 10 sur les nouvelles specs, 6 sur l'ancien format.",
+            "zh": "隨附的腳本會檢查七份檔案是否存在、總覽是否連結其他六份、是否仍有空白、每個 P0/P1 功能是否有可追溯性列且畫面與實體皆已定義、追溯表引用的每個任務是否在計畫中定義、每個實體是否出現在存取規則中，以及 Mermaid 區塊格式是否正確。對新版規格，它還會檢查功能代號（皆存在、不重複、引用處皆有定義、每個 P0/P1 代號都被使用者故事引用）、標題層級，以及每份文件開頭的用途段落；舊版本寫成、沒有代號的規格仍然有效。接著其自我測試會刻意破壞你文件的副本，且必須抓出每一處破壞：新版規格 10 種，舊格式 6 種。"
           }
         },
         {
           "type": "pre",
-          "code": "$ python3 -I check.py docs/specs\nOK: all checks pass\n\n$ python3 -I check.py docs/specs --self-test\nOK   checker catches: placeholder inserted\nOK   checker catches: empty file\nOK   checker catches: overview link removed\nOK   checker catches: traceability row removed\nOK   checker catches: unknown screen in traceability\nOK: self-test passed (5/5 mutations caught)"
+          "code": "$ python3 -I check.py docs/specs\nOK: all checks pass\n\n$ python3 -I check.py docs/specs --self-test\nOK   checker catches: placeholder inserted\nOK   checker catches: empty file\nOK   checker catches: overview link removed\nOK   checker catches: traceability row removed\nOK   checker catches: unknown screen in traceability\nOK   checker catches: task id in traceability not defined\nOK   checker catches: thread id removed\nOK   checker catches: unknown thread id cited\nOK   checker catches: heading level skipped\nOK   checker catches: purpose paragraph removed\nOK: self-test passed (10/10 mutations caught)"
         }
       ]
     },
