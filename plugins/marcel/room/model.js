@@ -154,8 +154,8 @@ export function reduce(snapshotState, events) {
   // the checker judges the set as a whole: its last run decides for every document
   const checkState = ({ writtenSeq }) => {
     if (checkRun.seq === -Infinity) return "none";
-    if (!checkRun.ok) return "failed";
-    return checkRun.seq > writtenSeq ? "passed" : "changed";
+    if (checkRun.seq < writtenSeq) return "changed"; // it never saw the current text
+    return checkRun.ok ? "passed" : "failed";
   };
 
   // any status but "active" ends the run (stopped_after_specs, stopped_early…), and so does a
@@ -206,15 +206,16 @@ export function reduce(snapshotState, events) {
 
 /**
  * The documents as the book shows them: what the journal says, corrected by what is on disk
- * (`index` is /api/book). An index that is missing or empty says nothing, and takes nothing away
- * from a document the journal saw being written. Only the disk vouches for one it did not see:
- * that one is "existing", not "pending".
+ * (`index` is /api/book, with the `writes` known when it was asked for). An index that is missing,
+ * empty or older than the last write of a document takes nothing away from it. Only the disk
+ * vouches for a document the journal did not see: that one is "existing", not "pending".
  */
 export function docStatus(view, index) {
   const known = new Map((index?.docs ?? []).map((doc) => [doc.file, doc.exists === true]));
   return view.docs.map(({ file, state, review, check }) => {
-    const seen = view.docWrites[file] !== null;
-    const exists = known.get(file) ?? seen;
+    const write = view.docWrites[file];
+    const gone = known.get(file) === false && index.writes?.[file] === write;
+    const exists = known.get(file) || (write !== null && !gone);
     return {
       file,
       state: exists && state === "pending" ? "existing" : state,
@@ -252,7 +253,7 @@ export function threadRows(feature) {
   const existing = list(feature.existing).map((item) => ({ path: item.replace(EXISTING_MARKER, "") }));
   const written = (key, file, items, empty = "book.thread.nothing") =>
     ({ key, file, items, solid: items.length > 0, source: null, note: items.length ? null : empty });
-  const tasks = list(feature.tasks).map(({ id, text: name, done }) => ({ id, name, done }));
+  const tasks = list(feature.tasks).map(({ id, text: name = "", done = "" }) => ({ id, name, done }));
   // a line taken from a table is not a story
   const stories = list(feature.stories).filter((story) => !story.trim().startsWith("|"));
   return [

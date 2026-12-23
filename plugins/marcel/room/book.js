@@ -20,7 +20,7 @@ let now = null; // what room.js last said: view, run, wanted, check, review, che
 let el = null; // the parts of the book
 let rows = []; // docStatus of the seven documents
 
-let index = null; // last good answer of /api/book
+let index = null; // last good answer of /api/book, with the writes it was asked for
 let indexFailed = false;
 let indexKey = null; // the writes it was asked for
 let indexTimer = null;
@@ -129,6 +129,7 @@ function followIndex() {
 
 async function fetchIndex() {
   const mine = ++indexTicket;
+  const writes = now.view.docWrites;
   let answer = null;
   try {
     const response = await fetch("/api/book", { cache: "no-store", credentials: "same-origin" });
@@ -139,7 +140,7 @@ async function fetchIndex() {
   if (mine !== indexTicket) return;
   // a readable folder always lists its seven documents: an empty list is a refusal, not an empty book
   const good = Array.isArray(answer?.docs) && answer.docs.length > 0;
-  if (good) index = answer;
+  if (good) index = { ...answer, writes };
   indexFailed = !good;
   if (answer === null) indexTimer = setTimeout(fetchIndex, RETRY_MS);
   ui.onChange();
@@ -262,7 +263,7 @@ function threadParts(feature, there) {
   const { h, tr } = ui;
   const item = ({ id, name, text, done, path }) => h("li", {},
     path ? h("code", { class: "item-path" }, path) : null,
-    name ? h("span", { class: "item-name" }, id ? h("span", { class: "task-id" }, id) : null, id ? " " : null, inline("span", "", name)) : null,
+    id || name ? h("span", { class: "item-name" }, id ? h("span", { class: "task-id" }, id) : null, id ? " " : null, inline("span", "", name)) : null,
     text ? inline("span", "item-text", text) : null,
     done ? h("span", { class: "item-text" }, h("span", { class: "done-label" }, tr("book.thread.done")), " ", inline("span", "", done)) : null);
   const station = ({ key, file, items, solid, source, note }) => h("li", {

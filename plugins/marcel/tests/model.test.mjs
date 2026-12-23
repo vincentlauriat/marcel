@@ -478,13 +478,14 @@ test("isSelfTest reads the command of a check", () => {
   assert.equal(isSelfTest(undefined), false);
 });
 
-const indexOf = (files) => ({ docs: SPECS.map((file) => ({ file, exists: files.includes(file), title: null })), features: [] });
+// `view` is what the journal said when the index was asked for
+const indexOf = (files, view = null) => ({ writes: view?.docWrites, docs: SPECS.map((file) => ({ file, exists: files.includes(file), title: null })), features: [] });
 const UNKNOWN = [null, undefined, {}, { docs: [], features: [] }]; // not loaded, down, refused
 const row = (view, index, file) => docStatus(view, index).find((r) => r.file === file);
 
 test("a document that is not on disk never looks reviewed or checked", () => {
   const view = reduce(state(), [write("docs/specs/02-trd.md"), reviewerStart(), review(), command("check")]);
-  const index = indexOf(["01-prd.md"]);
+  const index = indexOf(["01-prd.md"], view);
   assert.deepEqual(docStatus(view, index).map((r) => r.file), SPECS);
   assert.deepEqual(row(view, index, "01-prd.md"),
     { file: "01-prd.md", state: "existing", there: true, review: "reviewed", check: "passed" });
@@ -520,6 +521,24 @@ test("a written document keeps the journal's marks while the index is unknown", 
     { file: "01-prd.md", state: "writing", there: false, review: "none", check: "none" });
 });
 
+test("an index older than a write cannot say that the document is gone", () => {
+  const early = [write("docs/specs/00-overview.md"), write("docs/specs/01-prd.md")];
+  const old = indexOf(["00-overview.md", "01-prd.md"], reduce(state(), early));
+  const events = [...early, ...SPECS.slice(2).map((file) => write(`docs/specs/${file}`)), reviewerStart(), review(), command("check")];
+  const view = reduce(state(), events);
+  for (const r of docStatus(view, old)) {
+    assert.deepEqual(r, { file: r.file, state: "written", there: true, review: "reviewed", check: "passed" });
+  }
+  // asked for after the last write, it is believed
+  const newer = indexOf(["00-overview.md", "01-prd.md"], view);
+  assert.deepEqual(row(view, newer, "03-user-flows.md"),
+    { file: "03-user-flows.md", state: "written", there: true, review: "none", check: "none" });
+  assert.equal(row(view, newer, "01-prd.md").check, "passed");
+  // and no longer once the document was written again
+  const again = reduce(state(), [...events, write("docs/specs/03-user-flows.md")]);
+  assert.deepEqual([row(again, newer, "03-user-flows.md").review, row(again, newer, "04-design-brief.md").review], ["revised", "none"]);
+});
+
 test("each document says what the last check said of it", () => {
   const of = (events, file = "02-trd.md") => doc(reduce(state(), events), file);
   const check = (ok = true) => command("check", { ok });
@@ -533,10 +552,11 @@ test("each document says what the last check said of it", () => {
   assert.deepEqual([of(edited).check, of(edited, "01-prd.md").check], ["changed", "passed"]);
   const broken = [...writeAll(), check(), check(false)];
   assert.equal(of(broken).check, "failed");
-  // an edit does not repair by itself: the last check is still a failed one
-  assert.equal(of([...broken, write("docs/specs/02-trd.md")]).check, "failed");
+  // the failed check never saw the text written since
+  const repaired = [...broken, write("docs/specs/02-trd.md")];
+  assert.deepEqual([of(repaired).check, of(repaired, "01-prd.md").check], ["changed", "failed"]);
   assert.equal(of([...writeAll(), check(false)]).check, "failed");
-  for (const events of [writeAll(), passed, edited, broken]) {
+  for (const events of [writeAll(), passed, edited, broken, repaired]) {
     for (const d of reduce(state(), events).docs) assert.equal(d.checked, d.check === "passed");
   }
 });
@@ -570,6 +590,9 @@ test("the thread of a planned feature: solid stops for what is written, open one
   assert.deepEqual(rows[0].items, [{ text: "As a parent (F1)." }]);
   assert.deepEqual(rows[1].items, [{ name: "List", text: "see" }]);
   assert.deepEqual(rows[3].items, [{ id: "E1.1", name: "Build", done: "it runs" }]);
+  // a task keeps its id even when its title could not be read
+  assert.deepEqual(threadRow({ tasks: [{ id: "E2.1", text: "", done: "" }, { id: "E2.2" }] }, "tasks").items,
+    [{ id: "E2.1", name: "", done: "" }, { id: "E2.2", name: "", done: "" }]);
   // a line taken from a table is not a story
   assert.deepEqual(threadRow({ stories: [" | a | (F1) |"] }, "stories").items, []);
 });
