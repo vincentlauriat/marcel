@@ -2,7 +2,7 @@
 // The book owns its DOM: room.js calls updateBook() on every change, and only what changed is redrawn,
 // so that reading position, focus and the open thread survive live updates.
 // Two sources, both facts: the journal (what was written, and when) and /api/book (what is on disk).
-import { docStatus } from "./model.js";
+import { docStatus, documentMarks, threadRows } from "./model.js";
 import { renderDiagrams, toHtml, toInlineHtml, toPlainText } from "./reader.js";
 
 const SETTLE_MS = 300; // Marcel often writes a document in several steps
@@ -28,13 +28,14 @@ let indexTicket = 0;
 
 let picked = null; // document chosen by the reader; null follows Marcel
 let anchor = null; // heading to reach once the document is there
+let aim = null; // heading reached while diagrams may still push it away
 let shown = nothingShown();
 let ticket = 0; // the latest document request: an older answer is dropped
 let thread = null; // key of the feature whose thread is open
 
 function nothingShown(file = null) {
   // status: waiting (announced, not on disk yet), loading, ready, error
-  return { file, version: null, status: "loading", text: null, stale: false, article: null, timer: null };
+  return { file, version: null, status: "loading", text: null, stale: false, article: null, drawn: null, timer: null };
 }
 
 // ---------- entry points ----------
@@ -98,7 +99,7 @@ export function updateBook(next) {
   if (next.run !== now?.run) forget();
   now = next;
   followIndex();
-  rows = docStatus(now.view.docs, index);
+  rows = docStatus(now.view, index);
   const open = now.wanted && rows.some((row) => row.there);
   el.root.hidden = !open;
   if (open) draw();
@@ -147,7 +148,7 @@ async function fetchIndex() {
 // ---------- drawing ----------
 
 function draw() {
-  rows = docStatus(now.view.docs, index);
+  rows = docStatus(now.view, index);
   const target = rows.find((row) => row.there && row.file === picked) ?? followed();
   if (target) show(target);
   drawContents();
@@ -168,26 +169,20 @@ function followed() {
   return overview.there ? overview : rows.find((row) => row.there);
 }
 
-const REVIEW_MARKS = { none: "off", reviewed: "on", revised: "half" };
-
 function drawContents() {
   const { h, tr } = ui;
   const written = rows.filter((row) => row.state === "written" || row.state === "existing").length;
   el.count.textContent = tr("book.count", { n: written });
   ui.region("book-contents", [rows, shown.file], (mark) => ui.keepFocus(el.docs, () => {
-    const status = (kind, text, extra = "") => h("span", { class: `st st-${kind} ${extra}` },
-      h("span", { class: "st-mark", "aria-hidden": "true" }), text);
-    const written = { written: "on", existing: "on", writing: "told", pending: "off" };
+    const status = ([kind, key]) => h("span", { class: `st st-${kind}` },
+      h("span", { class: "st-mark", "aria-hidden": "true" }), tr(key));
     el.docs.replaceChildren(...rows.map((row) => {
       const body = [
         h("span", { class: "doc-num" }, number(row.file)),
         h("span", { class: "toc-names" },
           h("span", { class: "doc-title" }, tr(`doc.${number(row.file)}`)),
           h("code", { class: "doc-file" }, row.file)),
-        h("span", { class: "sts" },
-          status(written[row.state], tr(`doc.state.${row.state}`)),
-          status(REVIEW_MARKS[row.review], tr(`doc.review.${row.review}`)),
-          status(row.checked ? "ok" : "off", tr(row.checked ? "doc.checked" : "doc.unchecked"))),
+        h("span", { class: "sts" }, documentMarks(row).map(status)),
       ];
       const classes = `toc-doc${row.there ? "" : " is-absent"}`;
       const item = row.there
@@ -196,7 +191,7 @@ function drawContents() {
           "aria-current": row.file === shown.file ? "true" : null,
         }, body)
         : h("div", { class: `${classes}${row.file === shown.file ? " is-shown" : ""}` }, body);
-      return mark(h("li", {}, item), `${row.file}:${row.state}:${row.review}:${row.checked}`);
+      return mark(h("li", {}, item), `${row.file}:${row.state}:${row.review}:${row.check}`);
     }));
   }));
 }
@@ -215,9 +210,8 @@ function drawCards() {
 
 // ---------- features and their thread ----------
 
-const list = (value) => (Array.isArray(value) ? value : []);
+const features = () => (Array.isArray(index?.features) ? index.features : []);
 const featureKey = ({ id, name }) => `${id ?? ""}:${name}`;
-const features = () => list(index?.features);
 
 /** Text of a document: through the Markdown renderer, never with its marks showing. */
 function inline(tag, className, md) {
@@ -266,26 +260,23 @@ function drawThread() {
 
 function threadParts(feature, there) {
   const { h, tr } = ui;
-  const station = (title, file, items, note) => h("li", { class: `station${items.length ? "" : " is-empty"}` },
+  const item = ({ id, name, text, done, path }) => h("li", {},
+    path ? h("code", { class: "item-path" }, path) : null,
+    name ? h("span", { class: "item-name" }, id ? h("span", { class: "task-id" }, id) : null, id ? " " : null, inline("span", "", name)) : null,
+    text ? inline("span", "item-text", text) : null,
+    done ? h("span", { class: "item-text" }, h("span", { class: "done-label" }, tr("book.thread.done")), " ", inline("span", "", done)) : null);
+  const station = ({ key, file, items, solid, source, note }) => h("li", {
+    class: `station${solid ? "" : " is-open"}${items.length ? "" : " is-empty"}`,
+  },
     h("div", { class: "station-head" },
-      h("h4", {}, tr(title)),
+      h("h4", {}, tr(`book.thread.${key}`)),
       file && there.includes(file)
-        ? h("button", { class: "station-doc", type: "button", "data-doc": file, "data-focus-key": `to-${file}` },
+        ? h("button", { class: "station-doc", type: "button", "data-doc": file, "data-focus-key": `${key}-${file}` },
           tr(`doc.${number(file)}`), h("span", { "aria-hidden": "true" }, " ›"))
         : null),
-    items.length ? h("ul", { class: "station-items" }, items.map((item) => h("li", {}, item))) : null,
+    source ? h("p", { class: "quiet" }, tr(source)) : null,
+    items.length ? h("ul", { class: "station-items" }, items.map(item)) : null,
     note ? h("p", { class: "quiet" }, tr(note)) : null);
-  const linked = (title, file, items) => station(title, file, items, items.length ? null : "book.thread.nothing");
-  const named = (name, text) => [inline("span", "item-name", name), text ? inline("span", "item-text", text) : null];
-
-  // a line taken from a table is not a story
-  const stories = list(feature.stories).filter((story) => !story.trim().startsWith("|"));
-  const tasks = list(feature.tasks).map(({ id, text, done }) => [
-    h("span", { class: "item-name" }, h("span", { class: "task-id" }, id), " ", inline("span", "", text)),
-    done ? h("span", { class: "item-text" }, h("span", { class: "done-label" }, tr("book.thread.done")), " ", inline("span", "", done)) : null,
-  ]);
-  // code the plan says already exists: quoted from the document, it is not a proof
-  const existing = list(feature.existing).map((path) => h("code", { class: "item-path" }, path));
 
   return [
     h("header", { class: "thread-head" },
@@ -295,14 +286,7 @@ function threadParts(feature, there) {
       }, h("span", { "aria-hidden": "true" }, "✕")),
       h("h3", { id: "thread-title" }, feature.id ? h("span", { class: "chip-id" }, feature.id) : null, plainText(feature.name)),
       feature.benefit ? inline("p", "thread-benefit", feature.benefit) : null),
-    h("ol", { class: "stations" },
-      // without an id, stories cannot be traced to their feature: say nothing rather than "nothing"
-      feature.id ? linked("book.thread.stories", "01-prd.md", stories.map((story) => inline("span", "item-text", story))) : null,
-      linked("book.thread.screens", "03-user-flows.md", list(feature.screens).map(({ name, purpose }) => named(name, purpose))),
-      linked("book.thread.entities", "05-data-model.md", list(feature.entities).map(({ name, description }) => named(name, description))),
-      linked("book.thread.tasks", "06-implementation-plan.md", tasks),
-      station("book.thread.code", null, existing, existing.length && !tasks.length ? null : "book.later"),
-      station("book.thread.proof", null, [], "book.later")),
+    h("ol", { class: "stations" }, threadRows(feature).map(station)),
   ];
 }
 
@@ -355,14 +339,39 @@ function onClick(event) {
   // side by side, choosing in the contents keeps the focus there: the page is in view anyway
   if (!wide.matches || !el.docs.contains(target)) el.reader.focus({ preventScroll: true });
   if (!wide.matches) el.root.querySelector(".sheet").scrollIntoView({ block: "start" });
-  if (shown.status === "ready") reachAnchor();
+  if (shown.status === "ready") {
+    reachAnchor();
+    settleOnceDrawn();
+  }
 }
 
 /** Scroll to the heading a link asked for. */
 function reachAnchor() {
   const heading = anchor && [...shown.article.querySelectorAll("[data-slug]")].find((node) => node.dataset.slug === anchor);
   anchor = null;
-  heading?.scrollIntoView({ block: "start" });
+  if (!heading) return;
+  // until the diagrams are drawn, only the reader moves the page: any other position is theirs
+  holdPosition(true);
+  heading.scrollIntoView({ block: "start" });
+  aim = { heading, article: shown.article, position: position() };
+}
+
+const position = () => `${el.reader.scrollTop} ${window.scrollY}`;
+
+function holdPosition(on) {
+  for (const scroller of [el.reader, document.documentElement]) scroller.style.overflowAnchor = on ? "none" : "";
+}
+
+/** The diagrams above the heading have their final height: reach it again, unless the reader moved on. */
+function settleOnceDrawn() {
+  const { article } = shown;
+  shown.drawn.then(() => {
+    if (aim?.article !== article) return;
+    const { heading, position: before } = aim;
+    aim = null;
+    if (article === shown.article && position() === before) heading.scrollIntoView({ block: "start" });
+    holdPosition(false);
+  });
 }
 
 function show(row) {
@@ -415,7 +424,8 @@ async function load() {
     shown = { ...shown, text, article, status: "ready" };
   }
   drawReader();
-  renderDiagrams(shown.article, theme()); // does nothing for those already drawn
+  shown.drawn = renderDiagrams(shown.article, theme()); // does nothing for those already drawn
+  settleOnceDrawn();
 }
 
 function drawReader() {

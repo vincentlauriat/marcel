@@ -539,8 +539,21 @@ button.toc-doc:hover { background: var(--surface-2); }
 .st-off { color: var(--mute); }
 .st-off .st-mark { border-color: var(--mute); background: transparent; opacity: .6; }
 .st-half .st-mark { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
-/* green is for proofs: this one comes from the last check that passed */
-.st-ok .st-mark { border-color: var(--green); background: var(--green); }
+/* green and red are for proofs: these come from the last check. Their shape says it too */
+.st-ok .st-mark, .st-ko .st-mark {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 12px; height: 12px;
+  margin: -2px 0 -2px -2px;
+  border: 0;
+  background: var(--green);
+  color: #fff;
+  font: 700 8px/1 var(--sans);
+}
+.st-ok .st-mark::before { content: "✓"; }
+.st-ko .st-mark { background: var(--red); }
+.st-ko .st-mark::before { content: "✕"; }
 /* announced by Marcel, not yet seen on disk */
 .st-told { color: var(--accent-text); font-style: italic; }
 .st-told .st-mark { border-style: dashed; background: transparent; }
@@ -738,7 +751,7 @@ button.toc-doc:hover { background: var(--surface-2); }
   border: 2px solid var(--accent);
   background: var(--accent);
 }
-.station.is-empty::after { border: 2px dashed var(--mute); background: var(--surface); }
+.station.is-open::after { border: 2px dashed var(--mute); background: var(--surface); }
 .station-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .station-head h4 { font: 600 14px/1.55 var(--sans); }
 .station.is-empty h4 { color: var(--mute); }

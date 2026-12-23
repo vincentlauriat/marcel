@@ -1,7 +1,7 @@
 // Run with `node --test`. Needs Node >= 22.7: model.js is loaded as ESM without a package.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHAPTERS, UNLOCKED_MAX, docStatus, isSelfTest, mergeSnapshot, reduce } from "../room/model.js";
+import { CHAPTERS, UNLOCKED_MAX, docStatus, documentMarks, isSelfTest, mergeSnapshot, reduce, threadRows } from "../room/model.js";
 import { STRINGS, t } from "../room/i18n.js";
 import { oneLine, shortCommand } from "../room/format.js";
 import { readFileSync } from "node:fs";
@@ -58,7 +58,7 @@ test("doc needs a fact", () => {
     "04-design-brief.md", "05-data-model.md", "06-implementation-plan.md",
   ]);
   assert.ok(empty.every((d) => d.state === "pending" && d.title === null));
-  assert.deepEqual(doc(reduce(state(), [told]), "01-prd.md"), { file: "01-prd.md", title: "PRD", state: "writing", review: "none", checked: false });
+  assert.deepEqual(doc(reduce(state(), [told]), "01-prd.md"), { file: "01-prd.md", title: "PRD", state: "writing", review: "none", check: "none", checked: false });
   const faked = narration("file_write", { path: "docs/specs/01-prd.md", tool: "Write", agent_id: null });
   assert.equal(doc(reduce(state(), [told, faked]), "01-prd.md").state, "writing");
   assert.equal(doc(reduce(state(), [told, write("docs/specs/01-prd.md")]), "01-prd.md").state, "written");
@@ -69,7 +69,7 @@ test("a doc narration after a write means the document is being rewritten", () =
   const told = narration("doc", { file: "02-trd.md", title: "TRD" });
   const trd = (events) => doc(reduce(state(), events), "02-trd.md");
   assert.equal(trd([first]).state, "written");
-  assert.deepEqual(trd([first, told]), { file: "02-trd.md", title: "TRD", state: "writing", review: "none", checked: false });
+  assert.deepEqual(trd([first, told]), { file: "02-trd.md", title: "TRD", state: "writing", review: "none", check: "none", checked: false });
   // the seq decides, not the position in the array
   assert.equal(trd([told, first]).state, "writing");
   assert.equal(trd([first, told, write("docs/specs/02-trd.md")]).state, "written");
@@ -447,8 +447,9 @@ test("the review and book strings exist in every language", () => {
     "book.toc", "book.thread", "book.thread.pick", "book.thread.stories", "book.thread.screens",
     "book.thread.entities", "book.thread.tasks", "book.thread.code", "book.thread.proof",
     "book.later", "book.reader.loading", "book.diagram.error",
-    "doc.state.existing", "doc.unchecked", "book.follow", "book.stale", "book.reader.error", "book.thread.none",
+    "doc.state.existing", "doc.unchecked", "doc.check.failed", "doc.check.changed", "book.follow", "book.stale", "book.reader.error", "book.thread.none",
     "book.thread.error", "book.thread.nothing", "book.thread.done", "book.thread.close",
+    "book.thread.built", "book.thread.source",
   ];
   for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
     for (const key of keys) assert.ok(Object.hasOwn(STRINGS[lang], key), `${lang}.${key}`);
@@ -477,26 +478,122 @@ test("isSelfTest reads the command of a check", () => {
   assert.equal(isSelfTest(undefined), false);
 });
 
+const indexOf = (files) => ({ docs: SPECS.map((file) => ({ file, exists: files.includes(file), title: null })), features: [] });
+const UNKNOWN = [null, undefined, {}, { docs: [], features: [] }]; // not loaded, down, refused
+const row = (view, index, file) => docStatus(view, index).find((r) => r.file === file);
+
 test("a document that is not on disk never looks reviewed or checked", () => {
-  const view = reduce(state(), [reviewerStart(), review(), command("check")]);
-  const there = (files) => ({ docs: SPECS.map((file) => ({ file, exists: files.includes(file), title: null })), features: [] });
-  const rows = docStatus(view.docs, there(["01-prd.md"]));
-  assert.deepEqual(rows.map((r) => r.file), SPECS);
-  assert.deepEqual(rows[1], { file: "01-prd.md", state: "existing", there: true, review: "reviewed", checked: true });
-  assert.deepEqual(rows[0], { file: "00-overview.md", state: "pending", there: false, review: "none", checked: false });
-  // before the index is known, nothing is claimed about a file nobody saw being written
-  for (const unknown of [null, { docs: [], features: [] }]) {
-    assert.ok(docStatus(view.docs, unknown).every((r) => !r.there && r.review === "none" && !r.checked && r.state === "pending"));
+  const view = reduce(state(), [write("docs/specs/02-trd.md"), reviewerStart(), review(), command("check")]);
+  const index = indexOf(["01-prd.md"]);
+  assert.deepEqual(docStatus(view, index).map((r) => r.file), SPECS);
+  assert.deepEqual(row(view, index, "01-prd.md"),
+    { file: "01-prd.md", state: "existing", there: true, review: "reviewed", check: "passed" });
+  assert.deepEqual(row(view, index, "00-overview.md"),
+    { file: "00-overview.md", state: "pending", there: false, review: "none", check: "none" });
+  // written, but a loaded index says that it is gone
+  assert.deepEqual(row(view, index, "02-trd.md"),
+    { file: "02-trd.md", state: "written", there: true, review: "none", check: "none" });
+  // nothing is claimed about a file nobody saw being written
+  for (const unknown of UNKNOWN) {
+    assert.deepEqual(row(view, unknown, "01-prd.md"),
+      { file: "01-prd.md", state: "pending", there: false, review: "none", check: "none" });
   }
 });
 
-test("a written document can be opened before the index knows it, without marks", () => {
-  const view = reduce(state(), [write("docs/specs/01-prd.md"), narration("doc", { file: "02-trd.md" }), review(), command("check")]);
-  const rows = docStatus(view.docs, null);
-  assert.deepEqual(rows[1], { file: "01-prd.md", state: "written", there: true, review: "none", checked: false });
-  assert.deepEqual([rows[2].state, rows[2].there], ["writing", false]);
-  // being rewritten: the file is there, its marks are the facts'
-  const known = { docs: [{ file: "02-trd.md", exists: true }], features: [] };
-  assert.deepEqual(docStatus(view.docs, known)[2],
-    { file: "02-trd.md", state: "writing", there: true, review: "reviewed", checked: true });
+test("a written document keeps the journal's marks while the index is unknown", () => {
+  const events = [...writeAll(), reviewerStart(), review(), command("check"), write("docs/specs/02-trd.md")];
+  const view = reduce(state(), events);
+  for (const unknown of UNKNOWN) {
+    assert.deepEqual(docStatus(view, unknown), docStatus(view, indexOf(SPECS)));
+    assert.deepEqual(row(view, unknown, "01-prd.md"),
+      { file: "01-prd.md", state: "written", there: true, review: "reviewed", check: "passed" });
+    assert.deepEqual(row(view, unknown, "02-trd.md"),
+      { file: "02-trd.md", state: "written", there: true, review: "revised", check: "changed" });
+  }
+  // announced again, it is still the document that was written
+  const again = reduce(state(), [...events, narration("doc", { file: "01-prd.md" })]);
+  assert.deepEqual(row(again, null, "01-prd.md"),
+    { file: "01-prd.md", state: "writing", there: true, review: "reviewed", check: "passed" });
+  // announced and never written: not there
+  const told = reduce(state(), [narration("doc", { file: "01-prd.md" }), review(), command("check")]);
+  assert.deepEqual(row(told, null, "01-prd.md"),
+    { file: "01-prd.md", state: "writing", there: false, review: "none", check: "none" });
+});
+
+test("each document says what the last check said of it", () => {
+  const of = (events, file = "02-trd.md") => doc(reduce(state(), events), file);
+  const check = (ok = true) => command("check", { ok });
+  const failedSelfTest = () => command("check", { command: "check.py --self-test", ok: false });
+  assert.equal(of(writeAll()).check, "none");
+  assert.equal(of([...writeAll(), failedSelfTest()]).check, "none");
+  const passed = [...writeAll(), check()];
+  assert.equal(of(passed).check, "passed");
+  assert.equal(of([...passed, failedSelfTest()]).check, "passed");
+  const edited = [...passed, write("docs/specs/02-trd.md")];
+  assert.deepEqual([of(edited).check, of(edited, "01-prd.md").check], ["changed", "passed"]);
+  const broken = [...writeAll(), check(), check(false)];
+  assert.equal(of(broken).check, "failed");
+  // an edit does not repair by itself: the last check is still a failed one
+  assert.equal(of([...broken, write("docs/specs/02-trd.md")]).check, "failed");
+  assert.equal(of([...writeAll(), check(false)]).check, "failed");
+  for (const events of [writeAll(), passed, edited, broken]) {
+    for (const d of reduce(state(), events).docs) assert.equal(d.checked, d.check === "passed");
+  }
+});
+
+test("three marks per document, each with its own words and shape", () => {
+  const marks = (extra) => documentMarks({ state: "written", review: "reviewed", check: "passed", ...extra });
+  assert.deepEqual(marks({}), [["on", "doc.state.written"], ["on", "doc.review.reviewed"], ["ok", "doc.checked"]]);
+  const checks = ["none", "passed", "failed", "changed"].map((check) => marks({ check })[2]);
+  assert.deepEqual(checks, [["off", "doc.unchecked"], ["ok", "doc.checked"], ["ko", "doc.check.failed"], ["half", "doc.check.changed"]]);
+  assert.deepEqual(marks({ state: "writing", review: "revised" }).slice(0, 2), [["told", "doc.state.writing"], ["half", "doc.review.revised"]]);
+  assert.deepEqual(marks({ state: "existing", review: "none" }).slice(0, 2), [["on", "doc.state.existing"], ["off", "doc.review.none"]]);
+  assert.deepEqual(marks({ state: "pending" })[0], ["off", "doc.state.pending"]);
+  for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
+    assert.equal(new Set(checks.map(([, key]) => t(lang, key))).size, 4, lang);
+  }
+});
+
+const feature = (extra = {}) => ({
+  id: "F1", name: "List", stories: ["As a parent (F1)."], screens: [{ name: "List", purpose: "see" }],
+  entities: [{ name: "Item", description: "a thing" }], tasks: [{ id: "E1.1", text: "Build", done: "it runs" }], existing: [], ...extra,
+});
+const threadRow = (extra, key) => threadRows(feature(extra)).find((r) => r.key === key);
+
+test("the thread of a planned feature: solid stops for what is written, open ones for what is to come", () => {
+  const rows = threadRows(feature());
+  assert.deepEqual(rows.map((r) => [r.key, r.file, r.solid, r.note]), [
+    ["stories", "01-prd.md", true, null], ["screens", "03-user-flows.md", true, null],
+    ["entities", "05-data-model.md", true, null], ["tasks", "06-implementation-plan.md", true, null],
+    ["code", null, false, "book.later"], ["proof", null, false, "book.later"],
+  ]);
+  assert.deepEqual(rows[0].items, [{ text: "As a parent (F1)." }]);
+  assert.deepEqual(rows[1].items, [{ name: "List", text: "see" }]);
+  assert.deepEqual(rows[3].items, [{ id: "E1.1", name: "Build", done: "it runs" }]);
+  // a line taken from a table is not a story
+  assert.deepEqual(threadRow({ stories: [" | a | (F1) |"] }, "stories").items, []);
+});
+
+test("the code of a shipped feature is what the plan says, never a proven part", () => {
+  const existing = ["existing: src/a.ts", "existant : src/b.ts", "existant\u00a0: src/b2.ts", "existente: src/c.ts", "Existing: lib/existing: x.ts"];
+  const code = threadRow({ tasks: [], existing }, "code");
+  assert.deepEqual(code.items.map((i) => i.path), ["src/a.ts", "src/b.ts", "src/b2.ts", "src/c.ts", "lib/existing: x.ts"]);
+  assert.deepEqual([code.file, code.solid, code.source, code.note], ["06-implementation-plan.md", false, "book.thread.source", null]);
+  const tasks = threadRow({ tasks: [], existing }, "tasks");
+  assert.deepEqual([tasks.items, tasks.solid, tasks.note], [[], false, "book.thread.built"]);
+  assert.equal(threadRow({ tasks: [], existing }, "proof").note, "book.later");
+  // reworked: "after the build" under a path would say that this file is still to come
+  const reworked = threadRow({ existing: ["existing: src/a.ts"] }, "code");
+  assert.deepEqual([reworked.items.length, reworked.solid, reworked.note], [1, false, null]);
+});
+
+test("empty, legacy and partial features", () => {
+  const empty = threadRows({ id: "F4", name: "x" });
+  assert.deepEqual(empty.map((r) => [r.key, r.solid, r.note]), [
+    ...["stories", "screens", "entities", "tasks"].map((key) => [key, false, "book.thread.nothing"]),
+    ["code", false, "book.later"], ["proof", false, "book.later"],
+  ]);
+  assert.ok(empty.every((r) => r.items.length === 0 && r.source === null));
+  // without an id its stories cannot be traced: the row is left out rather than said empty
+  assert.deepEqual(threadRows(feature({ id: null, stories: [] })).map((r) => r.key), ["screens", "entities", "tasks", "code", "proof"]);
 });

@@ -152,7 +152,11 @@ export function reduce(snapshotState, events) {
     return writtenSeq < reviewedSince ? "reviewed" : "revised";
   };
   // the checker judges the set as a whole: its last run decides for every document
-  const isChecked = ({ writtenSeq }) => checkRun.ok && checkRun.seq > writtenSeq;
+  const checkState = ({ writtenSeq }) => {
+    if (checkRun.seq === -Infinity) return "none";
+    if (!checkRun.ok) return "failed";
+    return checkRun.seq > writtenSeq ? "passed" : "changed";
+  };
 
   // any status but "active" ends the run (stopped_after_specs, stopped_early…), and so does a
   // stop narration not followed by a resuming one
@@ -179,9 +183,12 @@ export function reduce(snapshotState, events) {
       ...[...agents].map(([id, { role, active }]) => member(id, id, role, active)),
     ],
     rounds: [...rounds.values()].sort((a, b) => a.n - b.n),
-    docs: docs.map((doc) => ({
-      file: doc.file, title: doc.title, state: docState(doc), review: reviewState(doc), checked: isChecked(doc),
-    })),
+    docs: docs.map((doc) => {
+      const check = checkState(doc);
+      return {
+        file: doc.file, title: doc.title, state: docState(doc), review: reviewState(doc), check, checked: check === "passed",
+      };
+    }),
     reviewed: reviews.size > 0,
     proofs: proofs.sort((a, b) => b.seq - a.seq), // newest first
     coach,
@@ -199,21 +206,68 @@ export function reduce(snapshotState, events) {
 
 /**
  * The documents as the book shows them: what the journal says, corrected by what is on disk
- * (`index` is /api/book, or null when unknown). A document that is not there never looks reviewed
- * or checked; one that is there but was not written during the run is "existing", not "pending".
+ * (`index` is /api/book). An index that is missing or empty says nothing, and takes nothing away
+ * from a document the journal saw being written. Only the disk vouches for one it did not see:
+ * that one is "existing", not "pending".
  */
-export function docStatus(docs, index) {
-  const onDisk = new Set((index?.docs ?? []).filter((doc) => doc.exists === true).map((doc) => doc.file));
-  return docs.map(({ file, state, review, checked }) => {
-    const exists = onDisk.has(file);
+export function docStatus(view, index) {
+  const known = new Map((index?.docs ?? []).map((doc) => [doc.file, doc.exists === true]));
+  return view.docs.map(({ file, state, review, check }) => {
+    const seen = view.docWrites[file] !== null;
+    const exists = known.get(file) ?? seen;
     return {
       file,
       state: exists && state === "pending" ? "existing" : state,
-      there: exists || state === "written",
+      there: exists || state === "written", // the index can be older than the last write
       review: exists ? review : "none",
-      checked: exists && checked,
+      check: exists ? check : "none",
     };
   });
+}
+
+const STATE_MARKS = { pending: "off", writing: "told", written: "on", existing: "on" };
+const REVIEW_MARKS = { none: "off", reviewed: "on", revised: "half" };
+const CHECK_MARKS = {
+  none: ["off", "doc.unchecked"], passed: ["ok", "doc.checked"],
+  failed: ["ko", "doc.check.failed"], changed: ["half", "doc.check.changed"],
+};
+
+/** The three marks of a docStatus row, as [mark, i18n key]: written, reviewed, checked. */
+export const documentMarks = ({ state, review, check }) => [
+  [STATE_MARKS[state], `doc.state.${state}`],
+  [REVIEW_MARKS[review], `doc.review.${review}`],
+  CHECK_MARKS[check],
+];
+
+const list = (value) => (Array.isArray(value) ? value : []);
+const EXISTING_MARKER = /^\s*(existing|existant|existente)\s*:\s*/i; // as check.py reads it
+
+/**
+ * The thread of one feature of /api/book: {key, file, items, solid, source, note} per row.
+ * `file` is the document it comes from, `solid` whether the documents hold it. The code a plan
+ * says already exists is quoted, with its `source`: nothing here has proven it.
+ */
+export function threadRows(feature) {
+  const PLAN = "06-implementation-plan.md";
+  const existing = list(feature.existing).map((item) => ({ path: item.replace(EXISTING_MARKER, "") }));
+  const written = (key, file, items, empty = "book.thread.nothing") =>
+    ({ key, file, items, solid: items.length > 0, source: null, note: items.length ? null : empty });
+  const tasks = list(feature.tasks).map(({ id, text: name, done }) => ({ id, name, done }));
+  // a line taken from a table is not a story
+  const stories = list(feature.stories).filter((story) => !story.trim().startsWith("|"));
+  return [
+    // without an id, stories cannot be traced to their feature: say nothing rather than "nothing"
+    ...(feature.id ? [written("stories", "01-prd.md", stories.map((story) => ({ text: story })))] : []),
+    written("screens", "03-user-flows.md", list(feature.screens).map(({ name, purpose }) => ({ name, text: purpose }))),
+    written("entities", "05-data-model.md", list(feature.entities).map(({ name, description }) => ({ name, text: description }))),
+    written("tasks", PLAN, tasks, existing.length ? "book.thread.built" : undefined),
+    {
+      key: "code", file: existing.length ? PLAN : null, items: existing, solid: false,
+      source: existing.length ? "book.thread.source" : null,
+      note: existing.length ? null : "book.later", // under a path, it would speak of that file
+    },
+    { key: "proof", file: null, items: [], solid: false, source: null, note: "book.later" },
+  ];
 }
 
 /**
