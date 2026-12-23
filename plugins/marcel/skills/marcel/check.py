@@ -38,7 +38,8 @@ CITATION = re.compile(r"\((F\d+(?:,\s*F\d+)*)\)")
 TASK_ID = re.compile(r"E\d+\.\d+")
 # A task row starts with its id, possibly struck through or ticked: "~~E2.1~~ done".
 TASK_ROW = re.compile(r"^\W*(?:\[[ xX]\]\W*)?(E\d+\.\d+)(?!\w|\.\d)")
-EXISTING = re.compile(r"^(existing|existant|existente)\s*:", re.I)
+# The marker word of an existing item, possibly emphasised or code-ticked.
+EXISTING = re.compile(r"((?:\*|_|`)*)(existing|existant|existente)", re.I)
 # Closed list: the PRD heading of the user stories section (en, fr, pt-BR, pt-PT),
 # optionally numbered or followed by a parenthesis.
 STORY_HEADING = re.compile(
@@ -153,18 +154,37 @@ def story_section(prd):
     return "\n".join(parts) if parts else None
 
 
+def existing_marker(item):
+    """(marker, path) when a raw item starts with 'existing:', else None. Emphasis or ticks
+    around the marker are dropped (closed before or after the colon, or around the whole
+    item); those belonging to the path are left alone."""
+    m = EXISTING.match(item)
+    if not m:
+        return None
+    close = "".join(reversed(re.findall(r"\*\*|__|\*|_|`", m.group(1))))
+    rest = item[m.end():]
+    ticks = re.escape(close)
+    colon = re.match(rf"(\s*){ticks}(\s*):", rest) or re.match(rf"(\s*)(\s*):{ticks}", rest)
+    if colon:
+        path = rest[colon.end():]
+    else:
+        colon = re.match(r"(\s*)(\s*):", rest)
+        if not colon:
+            return None
+        path = rest[colon.end():]
+        if close and path.endswith(close):
+            path = path[:-len(close)]
+    return f"{m.group(2)}{colon.group(1)}{colon.group(2)}:", path
+
+
 def existing_items(cell):
     """'existing: path' items of a raw Tasks cell. Paths are kept as written, without
     wrapping backticks; after a marker, items that are not task ids are further paths."""
     found, marker = [], None
     for item in items(cell):
-        item = item.strip("`")
-        wrap = re.match(r"(\*\*|__|\*|_)(?=exist)", item, re.I)
-        if wrap and item.endswith(wrap.group(1)):
-            item = item[len(wrap.group(1)):-len(wrap.group(1))]
-        m = EXISTING.match(item)
-        if m:
-            marker, path = m.group(0), item[m.end():]
+        marked = existing_marker(item)
+        if marked:
+            marker, path = marked
         elif marker and not TASK_ROW.match(plain(item)) and item not in ("—", "-"):
             path = item
         else:

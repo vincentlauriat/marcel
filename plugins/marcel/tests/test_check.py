@@ -238,6 +238,19 @@ class ThreadIndexTest(Base):
             "existant : app/**/*.ts": ["existant : app/**/*.ts"],
             "existing: app/**/*.ts, util.ts": ["existing: app/**/*.ts", "existing: util.ts"],
             "`existente: a/_b_.py`, E3.2, `c.py`": ["existente: a/_b_.py", "existente: c.py"],
+            "**existing:** src/a.ts": ["existing: src/a.ts"],
+            "**existing**: src/a.ts": ["existing: src/a.ts"],
+            "_existing:_ src/a.ts": ["existing: src/a.ts"],
+            "**Existing:** a.ts, util.ts": ["Existing: a.ts", "Existing: util.ts"],
+            "`existing:` src/a.ts": ["existing: src/a.ts"],
+            "**existing: src/a.ts**": ["existing: src/a.ts"],
+            "**existing:** **/*.ts": ["existing: **/*.ts"],
+            "**existing**: **/*.ts": ["existing: **/*.ts"],
+            "_existing:_ src/pkg/__init__.py": ["existing: src/pkg/__init__.py"],
+            "**existant :** src/a.ts": ["existant : src/a.ts"],
+            "**existant** : **/*.ts": ["existant : **/*.ts"],
+            "_existente:_ a.ts, util.ts": ["existente: a.ts", "existente: util.ts"],
+            "`existente`: src/__tests__/a.ts": ["existente: src/__tests__/a.ts"],
         }
         for cell, expected in cases.items():
             with self.subTest(cell=cell):
