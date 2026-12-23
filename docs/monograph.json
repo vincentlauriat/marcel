@@ -142,7 +142,7 @@
       },
       "p": {
         "en": "Seven Markdown files in <code>docs/specs/</code>: an overview, a PRD, a TRD, user flows, a design brief, a data model and an implementation plan — with consistent names, flagged assumptions, an automatic check and a review by a second agent.",
-        "fr": "Sept fichiers Markdown dans <code>docs/specs/</code> : une présentation, un PRD, un TRD, les parcours utilisateur, un brief de design, un modèle de données et un plan d'implémentation — avec des noms cohérents, des hypothèses signalées un contrôle automatique et une relecture par un second agent.",
+        "fr": "Sept fichiers Markdown dans <code>docs/specs/</code> : une présentation, un PRD, un TRD, les parcours utilisateur, un brief de design, un modèle de données et un plan d'implémentation — avec des noms cohérents, des hypothèses signalées, un contrôle automatique et une relecture par un second agent.",
         "zh": "<code>docs/specs/</code> 中的七份 Markdown 檔案：總覽、PRD、TRD、使用者流程、設計簡報、資料模型與實作計畫——名稱一致、假設皆有標記，並經過自動檢查，再由第二個代理審閱。"
       }
     }
@@ -199,9 +199,9 @@
               },
               "p": [
                 {
-                  "en": "In the terminal, or in a local session of the Code tab in Claude Desktop. Everything works: multiple-choice questions, files in <code>docs/specs/</code>, final check.",
-                  "fr": "Dans le terminal, ou dans une session locale de l'onglet Code de Claude Desktop. Tout fonctionne : questions à choix, fichiers dans <code>docs/specs/</code>, contrôle final.",
-                  "zh": "在終端機中，或在 Claude Desktop「Code」分頁的本機工作階段中。所有功能都可用：選擇題、<code>docs/specs/</code> 中的檔案、最後的檢查。"
+                  "en": "In the terminal, or in a local session of the Code tab in Claude Desktop. This is the complete version: multiple-choice questions, files in <code>docs/specs/</code>, final check.",
+                  "fr": "Dans le terminal, ou dans une session locale de l'onglet Code de Claude Desktop. C'est la version complète : questions à choix, fichiers dans <code>docs/specs/</code>, contrôle final.",
+                  "zh": "在終端機中，或在 Claude Desktop「Code」分頁的本機工作階段中。這是完整版本：選擇題、<code>docs/specs/</code> 中的檔案、最後的檢查。"
                 },
                 {
                   "en": "Install with the two commands above. In the Code tab, once the marketplace is added: <b>+</b> → <b>Plugins</b> → <b>Browse plugins</b> → marcel.",
@@ -265,9 +265,9 @@
         {
           "type": "p",
           "t": {
-            "en": "Tested with Claude Code in the terminal. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
-            "fr": "Testé avec Claude Code dans le terminal. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
-            "zh": "已在終端機中的 Claude Code 測試。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
+            "en": "Earlier versions were tested with Claude Code in the terminal. The book and the review, new in 1.6, have not been tried in a live run yet, in the terminal or elsewhere. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
+            "fr": "Les versions précédentes ont été testées avec Claude Code dans le terminal. Le livre et la relecture, nouveaux en 1.6, n'ont pas encore été essayés en conditions réelles, ni dans le terminal ni ailleurs. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
+            "zh": "先前的版本已在終端機中的 Claude Code 測試。1.6 新增的書本檢視與審閱尚未在實際執行中試用，不論在終端機或其他環境。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
           }
         }
       ]
@@ -542,9 +542,9 @@
                 "zh": "審閱"
               },
               "p": {
-                "en": "After the first passing check, a second agent that can only read goes through the seven documents and reports blocking and minor findings. Marcel fixes the blocking ones and runs the checks again. There is one review per run: if it cannot run, the documents stay “not reviewed”, and Marcel says so.",
-                "fr": "Après un premier contrôle réussi, un second agent, qui ne peut que lire, parcourt les sept documents et signale des problèmes bloquants ou mineurs. Marcel corrige les bloquants et relance le contrôle. Il y a une seule relecture par séance : si elle ne peut pas avoir lieu, les documents restent « non relus », et Marcel le dit.",
-                "zh": "第一次檢查通過後，第二個只能讀取的代理會審閱七份文件，列出阻斷性與次要問題。Marcel 修正阻斷性問題並重新檢查。每次執行只審閱一次：若無法進行，文件會維持「未審閱」，Marcel 也會明說。"
+                "en": "After the first passing check, a second agent that can only read goes through the seven documents and reports blocking and minor findings. Marcel fixes the blocking ones and runs the checks again. There is one review per run: if it cannot run, the documents stay “not reviewed”, and Marcel says so. A run started after a stopped one starts afresh, with nothing reviewed or checked yet.",
+                "fr": "Après un premier contrôle réussi, un second agent, qui ne peut que lire, parcourt les sept documents et signale des problèmes bloquants ou mineurs. Marcel corrige les bloquants et relance le contrôle. Il y a une seule relecture par séance : si elle ne peut pas avoir lieu, les documents restent « non relus », et Marcel le dit. Une séance lancée après une séance arrêtée repart de zéro : rien n'y est encore relu ni vérifié.",
+                "zh": "第一次檢查通過後，第二個只能讀取的代理會審閱七份文件，列出阻斷性與次要問題。Marcel 修正阻斷性問題並重新檢查。每次執行只審閱一次：若無法進行，文件會維持「未審閱」，Marcel 也會明說。在已停止的執行之後開始的新執行會重新計算：一開始沒有任何文件算是已審閱或已檢查。"
               }
             },
             {
@@ -560,9 +560,9 @@
                   "zh": "撰寫：to come（待撰寫）、being written（撰寫中）、written（已撰寫）或 already there（原已存在）。審閱：not reviewed（未審閱）、reviewed（已審閱）或 changed since review（審閱後已修改）。檢查：not checked（未檢查）、checked（已檢查）、check failed（檢查未通過）或 changed since check（檢查後已修改）。控制室介面沒有中文版。"
                 },
                 {
-                  "en": "“Reviewed” means the reviewer has seen the current text, not that it approved it: read its result in the proofs.",
-                  "fr": "« Relu » veut dire que le relecteur a vu le texte actuel, pas qu'il l'a approuvé : son résultat se lit dans les preuves.",
-                  "zh": "「已審閱」表示審閱代理看過目前的內容，而不是認可它：結果請看證明區。"
+                  "en": "“Reviewed” means the reviewer has seen the current text, not that it approved it: read its result in the proofs. “Checked” means the last check passed on the current text. If a file changes afterwards, even by hand, its marks become “changed since…” the next time the page looks at the files, at the latest when you come back to it.",
+                  "fr": "« Relu » veut dire que le relecteur a vu le texte actuel, pas qu'il l'a approuvé : son résultat se lit dans les preuves. « Vérifié » veut dire que le dernier contrôle a réussi sur le texte actuel. Si un fichier change ensuite, même à la main, ses marques deviennent « modifié depuis… » dès que la page regarde à nouveau les fichiers, au plus tard quand vous y revenez.",
+                  "zh": "「已審閱」表示審閱代理看過目前的內容，而不是認可它：結果請看證明區。「已檢查」表示最近一次檢查在目前的內容上通過。若檔案之後有變動（即使是手動修改），頁面下次查看檔案時，標記就會變成「……後已修改」，最遲在你回到頁面時更新。"
                 }
               ]
             }
@@ -838,9 +838,9 @@
         {
           "type": "p",
           "t": {
-            "en": "A shipped script checks that the seven files exist, the overview links the six others, no placeholder remains, every P0/P1 feature has a traceability row with known screens and entities, every task id of the traceability table is defined in the plan, every entity appears in the access rules, and Mermaid blocks are well formed. In new specs it also checks feature ids (present, unique, known where cited, each P0/P1 id cited by a user story), heading levels, and the purpose paragraph that opens each document; specs written by earlier versions, without ids, stay valid. Its self-test then breaks copies of your documents on purpose and must catch every break: 10 on new specs, 6 on the older format.",
-            "fr": "Un script fourni vérifie que les sept fichiers existent, que la présentation renvoie aux six autres, qu'aucun trou ne reste, que chaque fonctionnalité P0/P1 a sa ligne de traçabilité avec des écrans et entités connus, que chaque tâche citée dans la traçabilité est définie dans le plan, que chaque entité figure dans les règles d'accès, et que les blocs Mermaid sont bien formés. Dans les nouvelles specs, il vérifie aussi les identifiants de fonctionnalité (présents, uniques, connus là où ils sont cités, chaque identifiant P0/P1 cité par un récit d'usage), les niveaux de titres et le paragraphe d'objet qui ouvre chaque document ; les specs écrites par les versions précédentes, sans identifiants, restent valides. Son autotest casse ensuite volontairement des copies de vos documents et doit détecter chaque casse : 10 sur les nouvelles specs, 6 sur l'ancien format.",
-            "zh": "隨附的腳本會檢查七份檔案是否存在、總覽是否連結其他六份、是否仍有空白、每個 P0/P1 功能是否有可追溯性列且畫面與實體皆已定義、追溯表引用的每個任務是否在計畫中定義、每個實體是否出現在存取規則中，以及 Mermaid 區塊格式是否正確。對新版規格，它還會檢查功能代號（皆存在、不重複、引用處皆有定義、每個 P0/P1 代號都被使用者故事引用）、標題層級，以及每份文件開頭的用途段落；舊版本寫成、沒有代號的規格仍然有效。接著其自我測試會刻意破壞你文件的副本，且必須抓出每一處破壞：新版規格 10 種，舊格式 6 種。"
+            "en": "A shipped script checks that the seven files exist, the overview links the six others, no placeholder remains, every P0/P1 feature has a traceability row with known screens and entities, every task id of the traceability table is defined in the plan, every entity appears in the access rules, and Mermaid blocks are well formed. In new specs it also checks feature ids (present, unique, known where cited, each P0/P1 id cited by a user story), heading levels, and the purpose paragraph that opens each document; specs written by earlier versions, without ids, stay valid, except that a task id missing from the first cells of the plan's task rows is now reported. Its self-test then breaks copies of your documents on purpose and must catch every break: 10 on new specs, 6 on the older format.",
+            "fr": "Un script fourni vérifie que les sept fichiers existent, que la présentation renvoie aux six autres, qu'aucun trou ne reste, que chaque fonctionnalité P0/P1 a sa ligne de traçabilité avec des écrans et entités connus, que chaque tâche citée dans la traçabilité est définie dans le plan, que chaque entité figure dans les règles d'accès, et que les blocs Mermaid sont bien formés. Dans les nouvelles specs, il vérifie aussi les identifiants de fonctionnalité (présents, uniques, connus là où ils sont cités, chaque identifiant P0/P1 cité par un récit d'usage), les niveaux de titres et le paragraphe d'objet qui ouvre chaque document ; les specs écrites par les versions précédentes, sans identifiants, restent valides, sauf qu'un identifiant de tâche absent des premières cellules des lignes de tâches du plan est désormais signalé. Son autotest casse ensuite volontairement des copies de vos documents et doit détecter chaque casse : 10 sur les nouvelles specs, 6 sur l'ancien format.",
+            "zh": "隨附的腳本會檢查七份檔案是否存在、總覽是否連結其他六份、是否仍有空白、每個 P0/P1 功能是否有可追溯性列且畫面與實體皆已定義、追溯表引用的每個任務是否在計畫中定義、每個實體是否出現在存取規則中，以及 Mermaid 區塊格式是否正確。對新版規格，它還會檢查功能代號（皆存在、不重複、引用處皆有定義、每個 P0/P1 代號都被使用者故事引用）、標題層級，以及每份文件開頭的用途段落；舊版本寫成、沒有代號的規格仍然有效，唯一的例外是：若任務代號未出現在計畫任務列的第一個儲存格中，現在會被回報。接著其自我測試會刻意破壞你文件的副本，且必須抓出每一處破壞：新版規格 10 種，舊格式 6 種。"
           }
         },
         {
