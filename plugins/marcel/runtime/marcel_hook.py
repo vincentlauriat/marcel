@@ -15,6 +15,8 @@ from pathlib import Path
 FILE_TOOLS = ("Write", "Edit", "MultiEdit")
 # the plugin's MCP tool (.mcp.json server "room", tool "room"): runs the room's scripts and the checker
 ROOM_TOOL = "mcp__plugin_marcel_room__room"
+# how a subagent delivers its report to the session that launched it
+HANDBACK_TOOL = "SubagentHandback"
 # a `room` check is journaled as the checker command it runs
 ROOM_CHECK = ("python3", "-I", "skills/marcel/check.py")
 
@@ -31,6 +33,10 @@ SCRIPT_RUN = re.compile(PYTHON_RUN + r"""((?:"[^"]*"|'[^']*'|\\.|[^\s;&|"'\\<>()
 CHECKER = re.compile(r"(?:^|/)skills/marcel/check\.py\Z")
 # Marcel's own control room scripts
 ROOM_SCRIPT = re.compile(r"(?:^|/)marcel_(?:journal|server)\.py\Z")
+# the agent that reads the documents, plain or prefixed with its plugin's name
+REVIEWER = re.compile(r"(?:^|:)spec-reviewer\Z")
+# the reviewer's verdict line; no such line, no review proof
+VERDICT = re.compile(r"^REVIEW: (\d+) blocking, (\d+) minor\s*$", re.M)
 # a heredoc body is data, not commands (the opening line is kept)
 HEREDOC = re.compile(r"""((?<!<)<<(?!<)-?[ \t]*\\?(["']?)([\w-]+)\2[^\n]*\n).*?(?:^\t*\3$|\Z)""",
                      re.M | re.S)
@@ -87,8 +93,15 @@ def fields(payload: dict) -> dict:
     if first_line:
         exit_code, ok, output = int(first_line[1]), False, output[first_line.end():]
 
+    # an agent's reply: given when it stops, or handed back by a tool call just before or after
+    message = None
+    if event == "SubagentStop":
+        message = payload.get("last_assistant_message")
+    elif event == "PostToolUse" and tool == HANDBACK_TOOL:
+        message = tool_input.get("message")
+
     return {
-        "event": event, "tool": tool,
+        "event": event, "tool": tool, "message": message if isinstance(message, str) else "",
         "agent_id": payload.get("agent_id"), "agent_type": payload.get("agent_type"),
         "command": command, "room_action": room_action,
         "background": bool(tool_input.get("run_in_background")), "file_path": tool_input.get("file_path"),
@@ -114,7 +127,7 @@ def runs_checker(command: str) -> bool:
 
 
 def tag(command: str, test_command: str | None) -> str:
-    """What a command claims to be. A "check" still needs the checker's verdict (see `fact`)."""
+    """What a command claims to be. A "check" still needs the checker's verdict (see `facts`)."""
     if runs_checker(command):
         return "check"
     return "test" if test_command and test_command in command else "other"
@@ -172,19 +185,41 @@ def counts(output: str) -> dict | None:
     return {"passed": sum(p for p, _ in found), "failed": sum(f for _, f in found)}
 
 
-def fact(event: dict, project: Path, state: dict, redact) -> tuple | None:
-    """(type, data) of the fact to journal, or None if the event is not worth one."""
+def review_verdict(text: str) -> tuple | None:
+    """(blocking, minor) of the last verdict line of a reviewer's reply, or None without one."""
+    found = VERDICT.findall(text)
+    return (int(found[-1][0]), int(found[-1][1])) if found else None
+
+
+def review_facts(event: dict) -> list:
+    """The `review` fact of a reviewer's reply, if it has a verdict; only its counts are kept."""
+    agent_type = event["agent_type"]
+    if not (event["agent_id"] and isinstance(agent_type, str) and REVIEWER.search(agent_type)):
+        return []
+    verdict = review_verdict(event["message"])
+    if not verdict:
+        return []
+    blocking, minor = verdict
+    return [("review", {"agent_id": event["agent_id"], "agent_type": agent_type,
+                        "blocking": blocking, "minor": minor, "ok": blocking == 0})]
+
+
+def facts(event: dict, project: Path, state: dict, redact) -> list:
+    """(type, data) of each fact to journal; empty if the event is not worth one."""
     name, tool, agent_id = event["event"], event["tool"], event["agent_id"]
     if name in ("SubagentStart", "SubagentStop"):
         if not agent_id:
-            return None
+            return []
         kind = "agent_start" if name == "SubagentStart" else "agent_stop"
-        return kind, {"agent_id": agent_id, "agent_type": event["agent_type"]}
+        agent = (kind, {"agent_id": agent_id, "agent_type": event["agent_type"]})
+        return [agent, *review_facts(event)] if name == "SubagentStop" else [agent]
+    if name == "PostToolUse" and tool == HANDBACK_TOOL:
+        return review_facts(event)
     if name not in ("PostToolUse", "PostToolUseFailure"):
-        return None
+        return []
     command, file_path = event["command"], event["file_path"]
     if tool == ROOM_TOOL and event["room_action"] != "check":
-        return None  # the control room does not report on itself
+        return []  # the control room does not report on itself
     if tool in ("Bash", ROOM_TOOL) and isinstance(command, str):
         # from the raw command, before redaction; a background command has not finished yet
         test_command = state.get("test_command")
@@ -202,23 +237,23 @@ def fact(event: dict, project: Path, state: dict, redact) -> tuple | None:
             if exit_code is None or exit_code == 0 or usage:
                 label = "test" if test_command and test_command in command else "other"
         if label == "other" and runs_room(command):
-            return None  # the control room does not report on itself
+            return []  # the control room does not report on itself
         found = counts(event["output"]) if label != "other" else None
-        return "command", {
+        return [("command", {
             "command": redact(command), "exit_code": event["exit_code"], "ok": event["ok"] and not (found and found["failed"]),
             "tag": label, "agent_id": agent_id,
             "counts": found,
-        }
+        })]
     if name == "PostToolUse" and tool in FILE_TOOLS and isinstance(file_path, str):
         # one Unicode form on both sides: macOS may give the folder in NFD and the path in NFC
         root = Path(unicodedata.normalize("NFC", str(project.resolve())))
         target = Path(unicodedata.normalize("NFC", str((project.resolve() / file_path).resolve())))
         if root not in target.parents:
-            return None
-        return "file_write", {
+            return []
+        return [("file_write", {
             "path": target.relative_to(root).as_posix(), "tool": tool, "agent_id": agent_id,
-        }
-    return None
+        })]
+    return []
 
 
 def record(raw: bytes) -> None:
@@ -247,9 +282,11 @@ def record(raw: bytes) -> None:
             return
     elif state.get("session_id") is not None:
         return
-    entry = fact(fields(payload), project, state, marcel_journal.redact)
-    if entry:
-        marcel_journal.append(project, "fact", *entry)
+    for type_, data in facts(fields(payload), project, state, marcel_journal.redact):
+        if type_ == "review":  # one per reviewer, whichever of its two events comes first
+            marcel_journal.append_once(project, "fact", type_, data, "agent_id")
+        else:
+            marcel_journal.append(project, "fact", type_, data)
 
 
 def main() -> None:

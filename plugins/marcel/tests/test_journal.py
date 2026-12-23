@@ -14,12 +14,19 @@ sys.path.insert(0, str(RUNTIME))
 import marcel_journal as mj  # noqa: E402
 
 WRITERS, PER_WRITER = 8, 50
+AGENTS, PREFILL = [f"a{n}" for n in range(20)], 2000
 
 
 def _writer(project, barrier):
     barrier.wait(timeout=30)
     for i in range(PER_WRITER):
         mj.append(Path(project), "fact", "ping", {"i": i})
+
+
+def _once_writer(project, barrier):
+    barrier.wait(timeout=30)
+    for agent_id in AGENTS:
+        mj.append_once(Path(project), "fact", "review", {"agent_id": agent_id}, "agent_id")
 
 
 class JournalTest(unittest.TestCase):
@@ -181,6 +188,25 @@ class JournalTest(unittest.TestCase):
         entries = [json.loads(line) for line in self.journal().read_text().splitlines()]
         total = WRITERS * PER_WRITER
         self.assertEqual([e["seq"] for e in entries], list(range(1, total + 1)))
+
+    def test_concurrent_append_once(self):
+        mj.init_run(self.p, "fr", "new")
+        # a long journal widens the gap between the lookup and the write of an unlocked version
+        self.journal().write_text("".join(
+            json.dumps({"seq": n, "kind": "fact", "type": "command", "data": {}}) + "\n"
+            for n in range(1, PREFILL + 1)))
+        ctx = multiprocessing.get_context("spawn")
+        barrier = ctx.Barrier(WRITERS)
+        procs = [ctx.Process(target=_once_writer, args=(str(self.p), barrier)) for _ in range(WRITERS)]
+        for proc in procs:
+            proc.start()
+        for proc in procs:
+            proc.join(timeout=60)
+        self.assertEqual([proc.exitcode for proc in procs], [0] * WRITERS)
+        added = mj.read(self.p, since=PREFILL)
+        self.assertEqual(sorted(e["data"]["agent_id"] for e in added), sorted(AGENTS))
+        self.assertEqual([e["seq"] for e in added],
+                         list(range(PREFILL + 1, PREFILL + len(AGENTS) + 1)))
 
     def test_redact_cases(self):
         cases = [

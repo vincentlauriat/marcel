@@ -187,13 +187,9 @@ def _last_seq(journal) -> int:
     return 0
 
 
-def append(project: Path, kind: str, type: str, data: dict) -> dict:
-    if kind not in KINDS:
-        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
-    project = Path(project)
-    _require_state(project)
-    journal = project / MARCEL_DIR / JOURNAL
-    with _locked(project), journal.open("a+b", buffering=0) as fh:
+def _write_entry(project: Path, kind: str, type: str, data: dict) -> dict:
+    """Append one line to the journal; the caller holds the lock."""
+    with (project / MARCEL_DIR / JOURNAL).open("a+b", buffering=0) as fh:
         entry = {
             "seq": _last_seq(fh) + 1,
             "ts": _now("milliseconds"), "kind": kind, "type": type,
@@ -207,6 +203,33 @@ def append(project: Path, kind: str, type: str, data: dict) -> dict:
                 line = b"\n" + line
         fh.write(line)
     return entry
+
+
+def append(project: Path, kind: str, type: str, data: dict) -> dict:
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+    project = Path(project)
+    _require_state(project)
+    with _locked(project):
+        return _write_entry(project, kind, type, data)
+
+
+def append_once(project: Path, kind: str, type: str, data: dict, key: str) -> dict | None:
+    """Like `append`, unless an entry of this kind and type already has the same `data[key]`.
+
+    Looked up and written under one lock: concurrent hooks cannot both record it. None if skipped.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+    project = Path(project)
+    _require_state(project)
+    with _locked(project):
+        for entry in read(project):
+            known = entry.get("data")
+            if ((entry.get("kind"), entry.get("type")) == (kind, type)
+                    and isinstance(known, dict) and known.get(key) == data[key]):
+                return None
+        return _write_entry(project, kind, type, data)
 
 
 _HIDDEN = "•••"

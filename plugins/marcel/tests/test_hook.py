@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ RUNTIME = ROOT / "runtime"
 HOOK = RUNTIME / "marcel_hook.py"
 sys.path.insert(0, str(RUNTIME))
 
+import marcel_hook as mh  # noqa: E402
 import marcel_journal as mj  # noqa: E402
 
 CHECK = "python3 -I /plugins/marcel/skills/marcel/check.py docs/specs"
@@ -19,6 +21,7 @@ ROOM_TOOL = "mcp__plugin_marcel_room__room"
 # how a `room` check is journaled: the checker command it runs
 ROOM_CHECK = "python3 -I skills/marcel/check.py /p/docs/specs"
 PASS = "OK: all checks pass\n"
+REVIEW = "1. [blocking] 01-prd.md: zebra contradiction\n\nREVIEW: 1 blocking, 2 minor"
 # what the real checker prints for --help or a wrong argument count (stderr, exit 1)
 REAL_USAGE = subprocess.run(
     [sys.executable, "-I", str(ROOT / "skills" / "marcel" / "check.py"), "--help"], capture_output=True, text=True,
@@ -123,6 +126,84 @@ class HookTest(unittest.TestCase):
         agent = {"agent_id": "a1", "agent_type": "marcel:dev"}
         self.assertEqual([(e["kind"], e["type"], e["data"]) for e in mj.read(self.p)],
                          [("fact", "agent_start", agent), ("fact", "agent_stop", agent)])
+
+    def subagent_stop(self, message, agent_type="marcel:spec-reviewer", agent_id="r1"):
+        return {"hook_event_name": "SubagentStop", "cwd": str(self.p), "agent_id": agent_id,
+                "agent_type": agent_type, "last_assistant_message": message}
+
+    def handback(self, message, agent_type="marcel:spec-reviewer", agent_id="r1"):
+        return {"hook_event_name": "PostToolUse", "cwd": str(self.p), "tool_name": "SubagentHandback",
+                "agent_id": agent_id, "agent_type": agent_type,
+                "tool_input": {"message": message}, "tool_response": {"success": True}}
+
+    def reviews(self):
+        return [e["data"] for e in mj.read(self.p) if e["kind"] == "fact" and e["type"] == "review"]
+
+    def test_review_from_subagent_stop(self):
+        self.start_run()
+        self.hook(self.subagent_stop(REVIEW))
+        agent = {"agent_id": "r1", "agent_type": "marcel:spec-reviewer"}
+        self.assertEqual([(e["type"], e["data"]) for e in mj.read(self.p)], [
+            ("agent_stop", agent),
+            ("review", {**agent, "blocking": 1, "minor": 2, "ok": False}),
+        ])
+        self.assertNotIn(b"zebra", self.journal_bytes())
+
+    def test_review_from_handback_once(self):
+        self.start_run()
+        orders = {
+            "handback first": [self.handback(REVIEW), self.subagent_stop("Done.")],
+            "stop first": [self.subagent_stop(REVIEW), self.handback(REVIEW)],
+            "resumed, first verdict wins": [self.handback(REVIEW),
+                                            self.handback("REVIEW: 0 blocking, 0 minor")],
+        }
+        for n, (order, payloads) in enumerate(orders.items()):
+            with self.subTest(order=order):
+                agent_id = f"r{n}"
+                for payload in payloads:
+                    self.hook({**payload, "agent_id": agent_id})
+                found = [data for data in self.reviews() if data["agent_id"] == agent_id]
+                self.assertEqual([(d["blocking"], d["minor"]) for d in found], [(1, 2)])
+        self.assertNotIn(b"zebra", self.journal_bytes())
+
+    def test_review_narration_is_not_a_proof(self):
+        self.start_run()
+        mj.append(self.p, "narration", "review", {"agent_id": "r1"})
+        self.hook(self.handback(REVIEW))
+        self.assertEqual(len(self.reviews()), 1)
+
+    def test_review_without_verdict(self):
+        self.start_run()
+        self.hook(self.subagent_stop("The documents look consistent."))
+        self.assertEqual([e["type"] for e in mj.read(self.p)], ["agent_stop"])
+        self.hook(self.handback(["not a string"]))
+        self.hook({**self.subagent_stop(None), "agent_id": "r2"})
+        self.assertEqual([e["type"] for e in mj.read(self.p)], ["agent_stop", "agent_stop"])
+
+    def test_review_other_agent(self):
+        self.start_run()
+        for agent_type in ("Explore", "marcel:not-spec-reviewer", "spec-reviewer-bis", None, 3):
+            with self.subTest(agent_type=agent_type):
+                self.hook(self.subagent_stop(REVIEW, agent_type=agent_type))
+                self.assertEqual(mj.read(self.p)[-1]["type"], "agent_stop")
+                self.hook(self.handback(REVIEW, agent_type=agent_type))
+        self.hook(self.handback(REVIEW, agent_id=None))
+        self.assertEqual(self.reviews(), [])
+
+    def test_review_verdict_last_line(self):
+        message = ("End with `REVIEW: <b> blocking, <m> minor`, for instance:\n"
+                   "REVIEW: 3 blocking, 4 minor\n\nREVIEW: 0 blocking, 0 minor\n")
+        self.assertEqual(mh.review_verdict(message), (0, 0))
+        self.assertIsNone(mh.review_verdict("**REVIEW: 1 blocking, 0 minor**"))
+        self.assertIsNone(mh.review_verdict("REVIEW: 1 blocking, 0 minor, roughly"))
+        self.start_run()
+        self.hook(self.handback(message))
+        self.assertEqual((self.reviews()[0]["blocking"], self.reviews()[0]["ok"]), (0, True))
+
+    def test_hooks_json_handback(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+        matcher = hooks["PostToolUse"][0]["matcher"]
+        self.assertTrue(re.fullmatch(matcher, "SubagentHandback"))
 
     def test_bash_check_pass(self):
         self.start_run()
@@ -566,7 +647,7 @@ class HookTest(unittest.TestCase):
                         self.assertIn("${CLAUDE_PLUGIN_ROOT}", entry["command"])
                         self.assertIn("/runtime/marcel_hook.py", entry["command"])
         self.assertEqual([g["matcher"] for g in hooks["PostToolUse"]],
-                         [f"Bash|Write|Edit|MultiEdit|{ROOM_TOOL}"])
+                         [f"Bash|Write|Edit|MultiEdit|SubagentHandback|{ROOM_TOOL}"])
         self.assertEqual([g["matcher"] for g in hooks["PostToolUseFailure"]], [f"Bash|{ROOM_TOOL}"])
         # the plugin's MCP server is the one the matcher names: plugin_<plugin>_<server>__<tool>
         servers = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
