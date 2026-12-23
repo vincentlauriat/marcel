@@ -1,7 +1,7 @@
 {
   "name": "marcel",
-  "version": "1.5.0",
-  "description": "Interview the user about an app idea, then write a project overview and six consistent framing documents: PRD, TRD, user flows, UI/UX design brief, data model and implementation plan. Also documents an existing codebase and updates existing specs in place. Speaks French, English, Brazilian Portuguese and European Portuguese. A live control room, served locally with Python 3, shows the run as it happens.",
+  "version": "1.6.0",
+  "description": "Interview the user about an app idea, then write a project overview and six consistent framing documents: PRD, TRD, user flows, UI/UX design brief, data model and implementation plan. Also documents an existing codebase and updates existing specs in place. Speaks French, English, Brazilian Portuguese and European Portuguese. A second, read-only agent reviews the documents. A live control room, served locally with Python 3, shows the run as it happens and the documents as a book.",
   "author": {
     "name": "Vincent Lauriat"
   },
