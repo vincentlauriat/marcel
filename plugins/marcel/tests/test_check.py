@@ -103,10 +103,41 @@ class CheckTest(Base):
         self.assertEqual(check.thread_ids((d / PRD).read_text(encoding="utf-8")), {})
         self.assertEqual(check.check(d), [])
 
+    STORY = "so that nobody forgets it (F1)."
+
     def test_uncited_must_feature(self):
         d = self.specs("book")
         self.edit(d, PRD, " (F1)", "", count=0)
         self.assertError(check.check(d), "F1", "user story")
+
+    def test_story_line_alone_must_cite(self):
+        d = self.specs("book")
+        self.edit(d, PRD, self.STORY, "so that nobody forgets it.")  # the criterion still cites F1
+        self.assertError(check.check(d), "F1", "user story")
+
+    def test_revision_log_is_not_a_user_story(self):
+        d = self.specs("book")
+        self.edit(d, PRD, " (F1)", "", count=0)
+        self.edit(d, PRD, "| Initial version |", "| Initial version (F1) |")
+        self.assertError(check.check(d), "F1", "user story")
+
+    def test_story_headings_in_each_language(self):
+        for heading in ("User stories", "4. User Stories (v1)", "Récits utilisateur", "Histoires utilisateurs",
+                        "Histórias de usuário", "Histórias do usuário", "Histórias de utilizador",
+                        "Histórias do utilizador"):
+            with self.subTest(heading=heading):
+                d = self.specs("book")
+                self.edit(d, PRD, "## User stories", f"## {heading}")
+                self.edit(d, PRD, "- As a parent, I want to add", "### Parents first\n\n- As a parent, I want to add")
+                self.assertEqual(check.check(d), [])  # sub-headings belong to the section
+                self.edit(d, PRD, self.STORY, "so that nobody forgets it.")
+                self.assertError(check.check(d), "F1", "user story")
+
+    def test_unknown_story_heading_falls_back_to_any_citation(self):
+        d = self.specs("book")
+        self.edit(d, PRD, "## User stories", "## Historias de la familia")
+        self.edit(d, PRD, self.STORY, "so that nobody forgets it.")
+        self.assertEqual(check.check(d), [])
 
     def test_task_id_unresolved(self):
         for kind in ("legacy", "book"):
@@ -199,6 +230,20 @@ class ThreadIndexTest(Base):
         self.assertEqual(f2["existing"], ["existant : src/live.ts"])
         self.assertEqual(f2["tasks"], [{"id": "E3.2", "text": "Push changes to open phones (F2)",
                                         "done": "second phone updates in 5 s"}])
+
+    def test_existing_paths_are_kept_as_written(self):
+        cases = {
+            "existing: src/pkg/__init__.py": ["existing: src/pkg/__init__.py"],
+            "existing: `src/__tests__/a.ts`": ["existing: src/__tests__/a.ts"],
+            "existant : app/**/*.ts": ["existant : app/**/*.ts"],
+            "existing: app/**/*.ts, util.ts": ["existing: app/**/*.ts", "existing: util.ts"],
+            "`existente: a/_b_.py`, E3.2, `c.py`": ["existente: a/_b_.py", "existente: c.py"],
+        }
+        for cell, expected in cases.items():
+            with self.subTest(cell=cell):
+                d = self.specs("book")
+                self.edit(d, PLAN, "| E3.2 |", f"| {cell} |")
+                self.assertEqual(check.thread_index(d)["features"][1]["existing"], expected)
 
     def test_thread_index_partial(self):
         d = self.specs("book")

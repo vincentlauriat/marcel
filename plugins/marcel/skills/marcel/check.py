@@ -39,6 +39,14 @@ TASK_ID = re.compile(r"E\d+\.\d+")
 # A task row starts with its id, possibly struck through or ticked: "~~E2.1~~ done".
 TASK_ROW = re.compile(r"^\W*(?:\[[ xX]\]\W*)?(E\d+\.\d+)(?!\w|\.\d)")
 EXISTING = re.compile(r"^(existing|existant|existente)\s*:", re.I)
+# Closed list: the PRD heading of the user stories section (en, fr, pt-BR, pt-PT),
+# optionally numbered or followed by a parenthesis.
+STORY_HEADING = re.compile(
+    r"^(\d+(\.\d+)*[.)]?\s+)?"
+    r"(user\s+stor(y|ies)"
+    r"|(récits?|histoires?)\s+(d['’]\s*|des\s+)?utilisateurs?"
+    r"|hist[óo]rias?\s+d[eo]s?\s+(usu[áa]rios?|utilizador(es)?))"
+    r"(\s*\(.*\))?\s*:?$", re.I)
 HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$")
 NOT_PROSE = re.compile(r"[#|\-*>]|\d+\.|```|~~~")
 PURPOSE_MIN = 40
@@ -133,6 +141,40 @@ def citing_lines(prd):
     return found
 
 
+def story_section(prd):
+    """Text of the user stories section(s), sub-headings included; None if no heading is known."""
+    lines = strip_fences(prd).split("\n")
+    found = headings(prd)
+    parts = []
+    for n, (start, level, title) in enumerate(found):
+        if STORY_HEADING.match(title):
+            end = next((i for i, other, _ in found[n + 1:] if other <= level), len(lines))
+            parts += lines[start:end]
+    return "\n".join(parts) if parts else None
+
+
+def existing_items(cell):
+    """'existing: path' items of a raw Tasks cell. Paths are kept as written, without
+    wrapping backticks; after a marker, items that are not task ids are further paths."""
+    found, marker = [], None
+    for item in items(cell):
+        item = item.strip("`")
+        wrap = re.match(r"(\*\*|__|\*|_)(?=exist)", item, re.I)
+        if wrap and item.endswith(wrap.group(1)):
+            item = item[len(wrap.group(1)):-len(wrap.group(1))]
+        m = EXISTING.match(item)
+        if m:
+            marker, path = m.group(0), item[m.end():]
+        elif marker and not TASK_ROW.match(plain(item)) and item not in ("—", "-"):
+            path = item
+        else:
+            continue
+        path = path.strip().strip("`")
+        if path:
+            found.append(f"{marker} {path}")
+    return found
+
+
 def task_rows(plan):
     """{task id: (header row, row)} for every table row whose first cell starts with a task id."""
     found = {}
@@ -171,7 +213,10 @@ def book_errors(docs):
     for i in sorted({i for i in ids if ids.count(i) > 1}):
         errors.append(f"01-prd.md: duplicate thread id '{i}'")
 
-    cited = {i for _, line_ids in citing_lines(prd) for i in line_ids}
+    # A recognised stories section is the only place that counts; in other languages,
+    # any citing line does, rather than reporting a false error.
+    section = story_section(prd)
+    cited = {i for _, line_ids in citing_lines(prd if section is None else section) for i in line_ids}
     must = prd_must(prd)
     for name, i in thread_ids(prd).items():
         if name in must and i not in cited:
@@ -325,6 +370,8 @@ def thread_index(d):
     for r in feature_rows(prd):
         row = trace.get(r[0])
         cells = [items(row[2]), items(row[3]), items(row[-1])] if row else [[], [], []]
+        # Paths are read from the raw line: plain() would eat '__' and '**' in them.
+        raw_tasks = trace_line(plan, r[0]).strip().strip("|").split("|")[-1] if row else ""
         feature_id = r[1] if THREAD_ID.fullmatch(r[1]) else None
         features[r[0]] = {
             "id": feature_id,
@@ -335,7 +382,7 @@ def thread_index(d):
             "screens": [{"name": s, "purpose": screens[s]} for s in cells[0] if s in screens],
             "entities": [{"name": e, "description": entities[e]} for e in cells[1] if e in entities],
             "tasks": [task_entry(t, *tasks[t]) for t in cells[2] if t in tasks],
-            "existing": [t for t in cells[2] if EXISTING.match(t)],
+            "existing": existing_items(raw_tasks.strip()),
         }
     return {"docs": docs, "features": list(features.values())}
 
