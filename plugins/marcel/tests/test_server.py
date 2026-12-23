@@ -19,6 +19,9 @@ sys.path.insert(0, str(RUNTIME))
 import marcel_journal as mj  # noqa: E402
 
 SERVER = RUNTIME / "marcel_server.py"
+PLUGIN = RUNTIME.parent
+SPECS_BOOK = PLUGIN / "tests" / "fixtures" / "specs_book"
+EMPTY_BOOK = {"docs": [], "features": []}
 
 
 def _gone(pid, timeout=3.0):
@@ -143,7 +146,7 @@ class ServerTest(unittest.TestCase):
         self.start()
         mj.append(self.p, "narration", "note", {"text": "hi"})
         for path in ("/", "/room/room.css", "/specs/01-prd.md", "/api/snapshot",
-                     "/api/stream?since=0", "/nope", "/api/snapshot?key=wrong",
+                     "/api/stream?since=0", "/nope", "/api/snapshot?key=wrong", "/api/book",
                      "/api/snapshot?key=%C3%A9"):
             status, _, body = self.get(path)
             self.assertEqual(status, 403, path)
@@ -311,6 +314,144 @@ class ServerTest(unittest.TestCase):
         for name in names:
             status, _, body = self.get(f"/specs/{name}", key=True)
             self.assertEqual((status, body), (200, f"# {name}\n".encode()), name)
+
+    def book(self):
+        status, headers, body = self.get("/api/book", key=True)
+        self.assertEqual((status, headers["Content-Type"]), (200, "application/json"))
+        return json.loads(body)
+
+    def copy_book(self, specs=None):
+        specs = specs or self.p / "docs" / "specs"
+        shutil.copytree(SPECS_BOOK, specs)
+        return specs
+
+    def test_book_requires_key(self):
+        self.copy_book()
+        self.start()
+        for path in ("/api/book", "/api/book?key=wrong"):
+            status, _, body = self.get(path)
+            self.assertEqual((status, body), (403, b"forbidden"), path)
+
+    def test_book_shape(self):
+        self.copy_book()
+        self.start()
+        book = self.book()
+        self.assertEqual(len(book["docs"]), 7)
+        self.assertTrue(all(doc["exists"] for doc in book["docs"]))
+        self.assertIn("F1", [feature["id"] for feature in book["features"]])
+
+    def test_book_partial(self):
+        specs = self.copy_book()
+        (specs / "05-data-model.md").unlink()
+        plan = specs / "06-implementation-plan.md"
+        plan.write_bytes(plan.read_bytes()[:len(plan.read_bytes()) // 2] + b"\n| cut \xc3")
+        self.start()
+        book = self.book()
+        exists = {doc["file"]: doc["exists"] for doc in book["docs"]}
+        self.assertEqual([name for name, found in exists.items() if not found], ["05-data-model.md"])
+        self.assertIn("F1", [feature["id"] for feature in book["features"]])
+
+    def test_book_without_specs_folder_yet(self):
+        self.start()
+        book = self.book()
+        self.assertEqual([doc["exists"] for doc in book["docs"]], [False] * 7)
+
+    def test_book_outside_project(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        self.copy_book(Path(outside.name) / "specs")
+        x = self.p.parent / f"{self.p.name}-x"  # `../<x>` of the project, with real documents
+        self.copy_book(x)
+        self.addCleanup(shutil.rmtree, x)
+        (self.p / "link").symlink_to(Path(outside.name) / "specs", target_is_directory=True)
+        self.start()
+        for specs_dir in ("../x", f"../{x.name}", str(x), "link", None, 3, "a\x00b"):
+            mj.update_state(self.p, specs_dir=specs_dir)
+            self.assertEqual(self.book(), EMPTY_BOOK, repr(specs_dir))
+
+    def test_book_refuses_a_document_symlinked_out_of_the_folder(self):
+        specs = self.copy_book()
+        secret = self.p / "secret.md"  # inside the project, outside the specs folder
+        secret.write_text("# TOPSECRET\n\n| Feature | ID | benefit | priority |\n"
+                          "|---|---|---|---|\n| TOPSECRET | F9 | TOPSECRET | P0 |\n")
+        (specs / "01-prd.md").unlink()
+        (specs / "01-prd.md").symlink_to(secret)
+        self.start()
+        status, _, body = self.get("/api/book", key=True)
+        self.assertEqual(status, 200)
+        self.assertNotIn(b"TOPSECRET", body)
+        self.assertEqual(json.loads(body), EMPTY_BOOK)
+
+    def copy_plugin(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        plugin = Path(tmp.name)
+        for name in ("runtime", "room", "skills"):
+            shutil.copytree(PLUGIN / name, plugin / name,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        return plugin
+
+    def test_book_survives_a_missing_or_broken_checker(self):
+        self.copy_book()
+        for source in (None, "def broken(:\n", "raise RuntimeError('TOPSECRET')\n",
+                       "def thread_index(d):\n    raise KeyError('TOPSECRET')\n"):
+            plugin = self.copy_plugin()
+            check = plugin / "skills" / "marcel" / "check.py"
+            check.unlink() if source is None else check.write_text(source)
+            server = plugin / "runtime" / "marcel_server.py"
+            self.start(script=server)
+            self.assertEqual(self.book(), EMPTY_BOOK, repr(source))
+            self.assertEqual(self.get("/health")[0], 200)
+            log = (self.p / ".marcel" / "server.log").read_text()
+            self.assertIn("request failed: ", log)
+            self.assertNotIn("Traceback", log)
+            self.assertNotIn("TOPSECRET", log)
+            self.cli("stop", script=server)
+
+    def test_book_leaves_no_bytecode_in_the_plugin(self):
+        self.copy_book()
+        plugin = self.copy_plugin()
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        server = plugin / "runtime" / "marcel_server.py"
+        self.start(script=server, env=env)
+        self.assertEqual(len(self.book()["docs"]), 7)
+        self.assertFalse((plugin / "skills" / "marcel" / "__pycache__").exists())
+        self.cli("stop", script=server)
+
+    def test_vendor_served(self):
+        self.start()
+        for name in ("markdown-it.min.js", "mermaid.min.js"):
+            status, headers, body = self.get(f"/room/{name}", key=True)
+            self.assertEqual((status, headers["Content-Type"]),
+                             (200, "text/javascript; charset=utf-8"), name)
+            self.assertEqual(body, (PLUGIN / "room" / name).read_bytes(), name)
+
+    def test_content_security_policy(self):
+        # written out from the ruling, not read from the server
+        policy = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                  "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+                  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        specs = self.p / "docs" / "specs"
+        specs.mkdir(parents=True)
+        (specs / "01-prd.md").write_text("# PRD\n")
+        self.start()
+        for path, key, expected in (("/", True, 200), ("/room/room.js", True, 200),
+                                    ("/specs/01-prd.md", True, 200), ("/api/book", True, 200),
+                                    ("/health", False, 200), ("/nope", True, 404), ("/", False, 403)):
+            status, headers, _ = self.get(path, key=key)
+            self.assertEqual(status, expected, path)
+            sent = headers.get("Content-Security-Policy", "")
+            for source in ("http:", "https:", "*"):
+                self.assertNotIn(source, sent, path)
+            self.assertEqual(sent, policy, path)
+        # answered by the standard library itself, not by the handler's own code
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request("POST", "/")
+        response = conn.getresponse()
+        self.assertEqual((response.status, response.getheader("Content-Security-Policy")), (501, policy))
+        response = self.stream("/api/stream?since=0")
+        self.assertEqual(response.getheader("Content-Security-Policy"), policy)
 
     def test_stream_delivers_new_entries(self):
         self.start()
