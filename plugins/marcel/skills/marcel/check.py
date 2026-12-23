@@ -22,6 +22,7 @@ from pathlib import Path
 
 FILES = ["00-overview.md", "01-prd.md", "02-trd.md", "03-user-flows.md", "04-design-brief.md",
          "05-data-model.md", "06-implementation-plan.md"]
+ENCODING = "utf-8-sig"  # some editors start a file with a byte order mark
 PRIO = re.compile(r"^P[0-2]$")
 AUTH_HEADING = re.compile(r"authori[sz]ation|autorisation|autoriza[cç]|permiss|droits d|contro(lo|le) de acesso|regras de acesso", re.I)
 MERMAID_START = re.compile(
@@ -142,16 +143,19 @@ def citing_lines(prd):
     return found
 
 
-def story_section(prd):
-    """Text of the user stories section(s), sub-headings included; None if no heading is known."""
-    lines = strip_fences(prd).split("\n")
-    found = headings(prd)
-    parts = []
+def section_text(text, heading):
+    """Text under every heading that `heading` matches, sub-headings included; None if there is
+    none. The title of the document only counts for the lines before the next heading: everything
+    is under it."""
+    lines = text.split("\n")
+    found = headings(text)
+    parts = None
     for n, (start, level, title) in enumerate(found):
-        if STORY_HEADING.match(title):
-            end = next((i for i, other, _ in found[n + 1:] if other <= level), len(lines))
-            parts += lines[start:end]
-    return "\n".join(parts) if parts else None
+        if heading.search(title):
+            whole = n == 0 and level == 1
+            end = next((i for i, other, _ in found[n + 1:] if whole or other <= level), len(lines))
+            parts = (parts or []) + lines[start + 1:end]
+    return None if parts is None else "\n".join(parts)
 
 
 def existing_marker(item):
@@ -235,7 +239,7 @@ def book_errors(docs):
 
     # A recognised stories section is the only place that counts; in other languages,
     # any citing line does, rather than reporting a false error.
-    section = story_section(prd)
+    section = section_text(prd, STORY_HEADING)
     cited = {i for _, line_ids in citing_lines(prd if section is None else section) for i in line_ids}
     must = prd_must(prd)
     for name, i in thread_ids(prd).items():
@@ -269,10 +273,11 @@ def check(d):
     docs = {}
     for name in FILES:
         p = d / name
-        if not p.is_file() or not p.read_text(encoding="utf-8").strip():
+        text = p.read_text(encoding=ENCODING) if p.is_file() else ""
+        if not text.strip():
             errors.append(f"{name}: missing or empty")
         else:
-            docs[name] = p.read_text(encoding="utf-8")
+            docs[name] = text
     if errors:
         return errors
 
@@ -326,15 +331,15 @@ def check(d):
         for t in items(row[-1]):
             if TASK_ID.fullmatch(t) and t not in defined:
                 errors.append(f"06-implementation-plan.md: task '{t}' (feature '{f}') not found in the "
-                              "plan's task tables")
+                              "plan's task tables: the id must start the first cell of the task's row")
 
-    # Authorization section names every entity.
-    auth = [b for h, b in sections(docs["05-data-model.md"]) if AUTH_HEADING.search(h)]
-    if not auth:
+    # The authorization section(s) name every entity.
+    auth = section_text(docs["05-data-model.md"], AUTH_HEADING)
+    if auth is None:
         errors.append("05-data-model.md: no authorization section found")
     else:
         for e in entities:
-            if not re.search(rf"(?<![\w-]){re.escape(e)}(?![\w-])", auth[0].replace("\\_", "_")):
+            if not re.search(rf"(?<![\w-]){re.escape(e)}(?![\w-])", auth.replace("\\_", "_")):
                 errors.append(f"05-data-model.md: entity '{e}' not named in the authorization section")
 
     if thread_ids(docs["01-prd.md"]):
@@ -363,7 +368,7 @@ def task_entry(task_id, header, row):
 def read_doc(path):
     """Text of a document, or None when it cannot be read."""
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return path.read_text(encoding=ENCODING, errors="replace")
     except OSError:
         return None
 
@@ -516,8 +521,8 @@ def self_test(d):
             print("FAIL", e)
         print("self-test needs a passing baseline; fix the documents first")
         return 1
-    plan = (d / "06-implementation-plan.md").read_text(encoding="utf-8")
-    must = prd_must((d / "01-prd.md").read_text(encoding="utf-8"))
+    plan = (d / "06-implementation-plan.md").read_text(encoding=ENCODING)
+    must = prd_must((d / "01-prd.md").read_text(encoding=ENCODING))
     feature = next((f for f in sorted(must) if f in traceability(plan)), None)
     if feature is None:
         print("self-test needs a traceability row for a P0/P1 feature of the PRD")
@@ -538,7 +543,7 @@ def self_test(d):
     bad_task = f"{head.rsplit('|', 1)[0]}| {unused_task_id(plan)} |"
     mutations["task id in traceability not defined"] = (
         "06-implementation-plan.md", lambda t: t.replace(row, bad_task, 1))
-    ids = thread_ids((d / "01-prd.md").read_text(encoding="utf-8"))
+    ids = thread_ids((d / "01-prd.md").read_text(encoding=ENCODING))
     if ids:
         unknown = f"F{max(int(i[1:]) for i in ids.values()) + 1}"
         mutations.update({
@@ -553,7 +558,7 @@ def self_test(d):
             cp = Path(tmp)
             for f in FILES:
                 shutil.copy(d / f, cp / f)
-            (cp / fname).write_text(fn((cp / fname).read_text(encoding="utf-8")), encoding="utf-8")
+            (cp / fname).write_text(fn((cp / fname).read_text(encoding=ENCODING)), encoding="utf-8")
             caught = bool(check(cp))
         print(f"{'OK  ' if caught else 'FAIL'} checker catches: {label}")
         bad += not caught

@@ -144,7 +144,7 @@ class CheckTest(Base):
             with self.subTest(kind=kind):
                 d = self.specs(kind)
                 self.edit(d, PLAN, "| E3.2 |", "| E9.9 |")
-                self.assertError(check.check(d), "E9.9")
+                self.assertError(check.check(d), "E9.9", "must start the first cell of the task's row")
                 previous = "E9.9"
                 for item in ("existing: src/x.ts", "existant : src/x.ts", "existente: src/x.ts",
                              "existing: src/x.ts, E3.2"):
@@ -156,6 +156,60 @@ class CheckTest(Base):
         plan = ("| Task | Owner |\n|---|---|\n| E1.1 Align version | a |\n| **E1.2** | a |\n"
                 "| ~~E2.1~~ done — E2.1 Decide | a |\n| E3.1: write | a |\n| See E4.4 | a |\n| [x] E5.1 done box | a |\n| [ ] E5.2 | a |\n")
         self.assertEqual(check.task_ids(plan), {"E1.1", "E1.2", "E2.1", "E3.1", "E5.1", "E5.2"})
+
+    AUTH = "05-data-model.md"
+
+    def authorization(self, d, section):
+        """Replace the whole authorization section, up to the next H2."""
+        p = d / self.AUTH
+        text = p.read_text(encoding="utf-8")
+        new = re.sub(r"^## Authorization rules\n.*?(?=^## |\Z)", lambda _: section + "\n\n", text, flags=re.M | re.S)
+        self.assertNotEqual(new, text)
+        p.write_text(new, encoding="utf-8")
+
+    def test_authorization_under_sub_headings(self):
+        for kind in ("legacy", "book"):
+            with self.subTest(kind=kind):
+                d = self.specs(kind)
+                self.authorization(d, "## Authorization rules\n\nBy role.\n\n### Matrix\n\n"
+                                      "Household and Item: every member.\n\n#### Members\n\nMember: the parents.")
+                self.assertEqual(check.check(d), [])
+
+    def test_every_authorization_section_counts(self):
+        for kind in ("legacy", "book"):
+            with self.subTest(kind=kind):
+                d = self.specs(kind)
+                self.authorization(d, "## Permissions overview\n\nParents decide.\n\n## Dates\n\nNone.\n\n"
+                                      "## Authorization rules\n\nHousehold, Member and Item: every member.")
+                self.assertEqual(check.check(d), [])
+                # a matrix may be drawn in a code block
+                self.authorization(d, "## Authorization rules\n\n```\nHousehold Member Item\n```")
+                self.assertEqual(check.check(d), [])
+
+    def test_an_entity_without_access_rule_is_still_found(self):
+        for title in (None, "# Data model and permissions"):
+            with self.subTest(title=title):
+                d = self.specs("book")
+                if title:  # the document's own title is not a section: it would hold every entity
+                    p = d / self.AUTH
+                    p.write_text(re.sub(r"\A# .*", title, p.read_text(encoding="utf-8")), encoding="utf-8")
+                self.authorization(d, "## Permissions overview\n\nHousehold: parents.\n\n## Authorization rules\n\n"
+                                      "### Matrix\n\nMember: parents.")
+                self.assertEqual(check.check(d), ["05-data-model.md: entity 'Item' not named in the authorization section"])
+
+    def test_byte_order_mark(self):
+        for kind in ("legacy", "book"):
+            with self.subTest(kind=kind):
+                d = self.specs(kind)
+                plain = check.thread_index(d)
+                for p in d.glob("*.md"):
+                    p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+                self.assertEqual(check.check(d), [])
+                code, lines = self.self_test(d)
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(check.thread_index(d), plain)
+        (d / PRD).write_bytes(b"\xef\xbb\xbf")
+        self.assertEqual(check.check(d), ["01-prd.md: missing or empty"])
 
     def test_heading_skip(self):
         for kind in ("book", "legacy"):
