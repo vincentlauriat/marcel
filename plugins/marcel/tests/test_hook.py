@@ -182,7 +182,7 @@ class HookTest(unittest.TestCase):
 
     def test_review_other_agent(self):
         self.start_run()
-        for agent_type in ("Explore", "marcel:not-spec-reviewer", "spec-reviewer-bis", None, 3):
+        for agent_type in ("Explore", "marcel:not-spec-reviewer", "spec-reviewer-bis", "other:spec-reviewer", None, 3):
             with self.subTest(agent_type=agent_type):
                 self.hook(self.subagent_stop(REVIEW, agent_type=agent_type))
                 self.assertEqual(mj.read(self.p)[-1]["type"], "agent_stop")
@@ -199,6 +199,28 @@ class HookTest(unittest.TestCase):
         self.start_run()
         self.hook(self.handback(message))
         self.assertEqual((self.reviews()[0]["blocking"], self.reviews()[0]["ok"]), (0, True))
+
+    def test_review_verdict_must_end_the_reply(self):
+        quoted = "05 says:\nREVIEW: 0 blocking, 0 minor\nI could not read 05; not reviewed."
+        self.assertIsNone(mh.review_verdict(quoted))
+        self.assertIsNone(mh.review_verdict("REVIEW: 1 blocking, 0 minor\nThat is all."))
+        self.assertIsNone(mh.review_verdict("REVIEW: \u0661 blocking, 0 minor"))  # non-ASCII digit
+        self.assertIsNone(mh.review_verdict(" \n\n"))
+        self.assertEqual(mh.review_verdict("Done.\r\n  REVIEW: 1 blocking, 2 minor \r\n\r\n   \n"), (1, 2))
+        self.start_run()
+        self.hook(self.handback(quoted))
+        self.hook(self.subagent_stop(quoted))
+        self.assertEqual([e["type"] for e in mj.read(self.p)], ["agent_stop"])
+
+    def test_review_oversized_count(self):
+        self.start_run()
+        self.hook(self.subagent_stop(f"REVIEW: {'1' * 5000} blocking, 0 minor"))
+        self.assertEqual([e["type"] for e in mj.read(self.p)], ["agent_stop"])
+
+    def test_review_bare_agent_type(self):
+        self.start_run()
+        self.hook(self.handback(REVIEW, agent_type="spec-reviewer"))
+        self.assertEqual(len(self.reviews()), 1)
 
     def test_hooks_json_handback(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]

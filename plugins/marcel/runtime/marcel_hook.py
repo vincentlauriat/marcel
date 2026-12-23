@@ -33,10 +33,10 @@ SCRIPT_RUN = re.compile(PYTHON_RUN + r"""((?:"[^"]*"|'[^']*'|\\.|[^\s;&|"'\\<>()
 CHECKER = re.compile(r"(?:^|/)skills/marcel/check\.py\Z")
 # Marcel's own control room scripts
 ROOM_SCRIPT = re.compile(r"(?:^|/)marcel_(?:journal|server)\.py\Z")
-# the agent that reads the documents, plain or prefixed with its plugin's name
-REVIEWER = re.compile(r"(?:^|:)spec-reviewer\Z")
-# the reviewer's verdict line; no such line, no review proof
-VERDICT = re.compile(r"^REVIEW: (\d+) blocking, (\d+) minor\s*$", re.M)
+# the agent that reads the documents: this plugin's, or its bare name; another plugin's is not it
+REVIEWER = re.compile(r"(?:marcel:)?spec-reviewer")
+# the reviewer's verdict, which must be the whole last line of its reply; no such line, no review proof
+VERDICT = re.compile(r"REVIEW: ([0-9]{1,4}) blocking, ([0-9]{1,4}) minor")
 # a heredoc body is data, not commands (the opening line is kept)
 HEREDOC = re.compile(r"""((?<!<)<<(?!<)-?[ \t]*\\?(["']?)([\w-]+)\2[^\n]*\n).*?(?:^\t*\3$|\Z)""",
                      re.M | re.S)
@@ -186,15 +186,16 @@ def counts(output: str) -> dict | None:
 
 
 def review_verdict(text: str) -> tuple | None:
-    """(blocking, minor) of the last verdict line of a reviewer's reply, or None without one."""
-    found = VERDICT.findall(text)
-    return (int(found[-1][0]), int(found[-1][1])) if found else None
+    """(blocking, minor) of the verdict ending a reviewer's reply, or None without one."""
+    # only the last non-blank line: a verdict quoted from a document, with prose after it, is not one
+    found = VERDICT.fullmatch(text.rstrip().rpartition("\n")[2].strip())
+    return (int(found[1]), int(found[2])) if found else None
 
 
 def review_facts(event: dict) -> list:
     """The `review` fact of a reviewer's reply, if it has a verdict; only its counts are kept."""
     agent_type = event["agent_type"]
-    if not (event["agent_id"] and isinstance(agent_type, str) and REVIEWER.search(agent_type)):
+    if not (event["agent_id"] and isinstance(agent_type, str) and REVIEWER.fullmatch(agent_type)):
         return []
     verdict = review_verdict(event["message"])
     if not verdict:
