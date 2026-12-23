@@ -429,7 +429,7 @@ class ServerTest(unittest.TestCase):
     def test_content_security_policy(self):
         # written out from the ruling, not read from the server
         policy = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                  "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+                  "img-src data:; font-src 'self' data:; connect-src 'self'; "
                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         specs = self.p / "docs" / "specs"
         specs.mkdir(parents=True)

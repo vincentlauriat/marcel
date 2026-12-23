@@ -1,7 +1,7 @@
 // Run with `node --test`. Needs Node >= 22.7: model.js is loaded as ESM without a package.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHAPTERS, UNLOCKED_MAX, mergeSnapshot, reduce } from "../room/model.js";
+import { CHAPTERS, UNLOCKED_MAX, docStatus, isSelfTest, mergeSnapshot, reduce } from "../room/model.js";
 import { STRINGS, t } from "../room/i18n.js";
 import { oneLine, shortCommand } from "../room/format.js";
 import { readFileSync } from "node:fs";
@@ -251,7 +251,7 @@ test("i18n complete", () => {
 });
 
 test("no framework is named in the room", () => {
-  for (const file of ["index.html", "room.css", "room.js", "i18n.js", "model.js", "format.js"]) {
+  for (const file of ["index.html", "room.css", "room.js", "i18n.js", "model.js", "format.js", "reader.js", "book.js"]) {
     const source = readFileSync(new URL(`../room/${file}`, import.meta.url), "utf8");
     assert.ok(!/bmad/i.test(source), file);
   }
@@ -447,10 +447,56 @@ test("the review and book strings exist in every language", () => {
     "book.toc", "book.thread", "book.thread.pick", "book.thread.stories", "book.thread.screens",
     "book.thread.entities", "book.thread.tasks", "book.thread.code", "book.thread.proof",
     "book.later", "book.reader.loading", "book.diagram.error",
+    "doc.state.existing", "doc.unchecked", "book.follow", "book.stale", "book.reader.error", "book.thread.none",
+    "book.thread.error", "book.thread.nothing", "book.thread.done", "book.thread.close",
   ];
   for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
     for (const key of keys) assert.ok(Object.hasOwn(STRINGS[lang], key), `${lang}.${key}`);
     const counts = t(lang, "proof.review.counts", { blocking: 7, minor: 9 });
     assert.ok(counts.includes("7") && counts.includes("9"), `${lang}: ${counts}`);
   }
+});
+
+test("the last narrated document and the writes are exposed", () => {
+  const empty = reduce(state(), []);
+  assert.equal(empty.lastTold, null);
+  assert.deepEqual(Object.keys(empty.docWrites), SPECS);
+  assert.ok(Object.values(empty.docWrites).every((seq) => seq === null));
+  const told = (file) => narration("doc", { file, title: "t" });
+  const first = write("docs/specs/02-trd.md");
+  const view = reduce(state(), [told("02-trd.md"), first, told("01-prd.md"), told("nope.md")]);
+  assert.equal(view.lastTold, "01-prd.md");
+  assert.equal(view.docWrites["02-trd.md"], first.seq);
+  const again = write("docs/specs/02-trd.md");
+  assert.equal(reduce(state(), [again, first]).docWrites["02-trd.md"], again.seq);
+});
+
+test("isSelfTest reads the command of a check", () => {
+  assert.equal(isSelfTest("python3 check.py docs/specs --self-test"), true);
+  assert.equal(isSelfTest("python3 check.py docs/specs"), false);
+  assert.equal(isSelfTest(undefined), false);
+});
+
+test("a document that is not on disk never looks reviewed or checked", () => {
+  const view = reduce(state(), [reviewerStart(), review(), command("check")]);
+  const there = (files) => ({ docs: SPECS.map((file) => ({ file, exists: files.includes(file), title: null })), features: [] });
+  const rows = docStatus(view.docs, there(["01-prd.md"]));
+  assert.deepEqual(rows.map((r) => r.file), SPECS);
+  assert.deepEqual(rows[1], { file: "01-prd.md", state: "existing", there: true, review: "reviewed", checked: true });
+  assert.deepEqual(rows[0], { file: "00-overview.md", state: "pending", there: false, review: "none", checked: false });
+  // before the index is known, nothing is claimed about a file nobody saw being written
+  for (const unknown of [null, { docs: [], features: [] }]) {
+    assert.ok(docStatus(view.docs, unknown).every((r) => !r.there && r.review === "none" && !r.checked && r.state === "pending"));
+  }
+});
+
+test("a written document can be opened before the index knows it, without marks", () => {
+  const view = reduce(state(), [write("docs/specs/01-prd.md"), narration("doc", { file: "02-trd.md" }), review(), command("check")]);
+  const rows = docStatus(view.docs, null);
+  assert.deepEqual(rows[1], { file: "01-prd.md", state: "written", there: true, review: "none", checked: false });
+  assert.deepEqual([rows[2].state, rows[2].there], ["writing", false]);
+  // being rewritten: the file is there, its marks are the facts'
+  const known = { docs: [{ file: "02-trd.md", exists: true }], features: [] };
+  assert.deepEqual(docStatus(view.docs, known)[2],
+    { file: "02-trd.md", state: "writing", there: true, review: "reviewed", checked: true });
 });

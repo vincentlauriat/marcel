@@ -31,7 +31,7 @@ SPEC_NAMES = frozenset({
 })
 # The page shows documents and diagrams whose text is not trusted: nothing from another origin.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+       "img-src data:; font-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 CONTENT_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
 COOKIE = "marcel_key"  # suffixed with the port: cookies are not scoped by port

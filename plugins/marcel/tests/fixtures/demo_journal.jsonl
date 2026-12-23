@@ -19,3 +19,17 @@
 {"seq": 19, "ts": "2026-12-22T09:30:31.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I /Users/demo/.claude/plugins/cache/marcel/skills/marcel/check.py docs/specs", "exit_code": 0, "ok": true, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 0}}}
 {"seq": 20, "ts": "2026-12-22T09:30:40.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "03-user-flows.md", "title": "Parcours"}}
 {"seq": 21, "ts": "2026-12-22T09:30:45.000Z", "kind": "narration", "type": "coach", "chapter": 2, "data": {"text": "Le contrôleur a trouvé deux problèmes, je les ai corrigés : l'échec reste affiché, à côté de la correction."}}
+{"seq": 22, "ts": "2026-12-22T09:32:18.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/03-user-flows.md", "tool": "Write", "agent_id": null}}
+{"seq": 23, "ts": "2026-12-22T09:32:26.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "04-design-brief.md", "title": "Design"}}
+{"seq": 24, "ts": "2026-12-22T09:34:02.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/04-design-brief.md", "tool": "Write", "agent_id": null}}
+{"seq": 25, "ts": "2026-12-22T09:34:10.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "05-data-model.md", "title": "Données"}}
+{"seq": 26, "ts": "2026-12-22T09:35:49.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/05-data-model.md", "tool": "Write", "agent_id": null}}
+{"seq": 27, "ts": "2026-12-22T09:35:58.000Z", "kind": "narration", "type": "doc", "chapter": 2, "data": {"file": "06-implementation-plan.md", "title": "Plan de réalisation"}}
+{"seq": 28, "ts": "2026-12-22T09:38:37.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/06-implementation-plan.md", "tool": "Write", "agent_id": null}}
+{"seq": 29, "ts": "2026-12-22T09:38:45.000Z", "kind": "narration", "type": "coach", "chapter": 2, "data": {"text": "Les sept documents sont écrits. Un relecteur au regard neuf les lit maintenant : il ne sait rien de notre conversation."}}
+{"seq": 30, "ts": "2026-12-22T09:38:50.000Z", "kind": "fact", "type": "agent_start", "chapter": 2, "data": {"agent_id": "c41d9e", "agent_type": "marcel:spec-reviewer"}}
+{"seq": 31, "ts": "2026-12-22T09:41:12.000Z", "kind": "fact", "type": "review", "chapter": 2, "data": {"agent_id": "c41d9e", "agent_type": "marcel:spec-reviewer", "blocking": 1, "minor": 2, "ok": false}}
+{"seq": 32, "ts": "2026-12-22T09:41:13.000Z", "kind": "fact", "type": "agent_stop", "chapter": 2, "data": {"agent_id": "c41d9e", "agent_type": "marcel:spec-reviewer"}}
+{"seq": 33, "ts": "2026-12-22T09:42:20.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/03-user-flows.md", "tool": "Edit", "agent_id": null}}
+{"seq": 34, "ts": "2026-12-22T09:42:31.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I /Users/demo/.claude/plugins/cache/marcel/skills/marcel/check.py docs/specs", "exit_code": 0, "ok": true, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 0}}}
+{"seq": 35, "ts": "2026-12-22T09:42:40.000Z", "kind": "narration", "type": "coach", "chapter": 2, "data": {"text": "Le relecteur a trouvé un point bloquant dans les parcours. Je l'ai corrigé, puis j'ai relancé la vérification."}}

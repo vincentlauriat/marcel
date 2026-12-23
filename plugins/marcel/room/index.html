@@ -8,10 +8,11 @@
 <link rel="icon" href="data:,">
 <title>Marcel</title>
 <link rel="stylesheet" href="/room/room.css">
+<script defer src="/room/markdown-it.min.js"></script>
 <script type="module" src="/room/room.js"></script>
 </head>
 <body>
-<div class="shell">
+<div class="shell" id="shell">
   <header class="top">
     <div class="brand">
       <span class="avatar avatar-marcel" aria-hidden="true">M</span>
@@ -39,6 +40,7 @@
 
     <section class="panel stage" id="stage" tabindex="0" aria-labelledby="stage-title">
       <div id="stage-body"></div>
+      <div class="book-view" id="book" hidden></div>
     </section>
 
     <section class="panel proofs" id="proofs" tabindex="0" aria-labelledby="proofs-label">
@@ -47,7 +49,7 @@
     </section>
   </main>
 
-  <section class="coach" aria-labelledby="coach-label">
+  <section class="coach" id="coach" aria-labelledby="coach-label">
     <h2 class="visually-hidden" id="coach-label" data-i18n="region.coach">Marcel says</h2>
     <div class="decision" id="decision" role="status" aria-live="polite" hidden>
       <p class="decision-label" id="decision-label"></p>

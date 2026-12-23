@@ -14,7 +14,7 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 const text = (value) => (typeof value === "string" ? value : null);
 const isCount = (value) => Number.isInteger(value) && value >= 0;
 // the checker's self-test proves the checker, not the documents
-const isSelfTest = (command) => /--self-test\b/.test(command);
+export const isSelfTest = (command) => /--self-test\b/.test(command ?? "");
 
 function railState(n, chapter) {
   if (n < chapter) return "past";
@@ -191,7 +191,29 @@ export function reduce(snapshotState, events) {
     stoppedEarly: status !== "active" && status !== "stopped_after_specs",
     // seq of the last file_write of a spec file: a check older than it did not see the current text
     specsWrittenSeq: docs.reduce((last, doc) => (doc.writtenSeq > (last ?? -Infinity) ? doc.writtenSeq : last), null),
+    // the document Marcel announced last, and the last write of each one: what the book follows
+    lastTold: docs.reduce((last, doc) => (doc.toldSeq > (last?.toldSeq ?? -Infinity) ? doc : last), null)?.file ?? null,
+    docWrites: Object.fromEntries(docs.map(({ file, writtenSeq }) => [file, writtenSeq > -Infinity ? writtenSeq : null])),
   };
+}
+
+/**
+ * The documents as the book shows them: what the journal says, corrected by what is on disk
+ * (`index` is /api/book, or null when unknown). A document that is not there never looks reviewed
+ * or checked; one that is there but was not written during the run is "existing", not "pending".
+ */
+export function docStatus(docs, index) {
+  const onDisk = new Set((index?.docs ?? []).filter((doc) => doc.exists === true).map((doc) => doc.file));
+  return docs.map(({ file, state, review, checked }) => {
+    const exists = onDisk.has(file);
+    return {
+      file,
+      state: exists && state === "pending" ? "existing" : state,
+      there: exists || state === "written",
+      review: exists ? review : "none",
+      checked: exists && checked,
+    };
+  });
 }
 
 /**
