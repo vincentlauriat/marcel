@@ -90,9 +90,12 @@ export function toPlainText(md, md_it) {
 
 // ---------- diagrams ----------
 
+const DRAW_MS = 10_000;
+
 let library = null; // the promise of window.mermaid
 let queue = Promise.resolve(); // mermaid has one global configuration: one drawing at a time
 let drawings = 0;
+const stuck = new Set(); // sources whose drawing never ended: not tried again
 
 function loadMermaid() {
   library ??= new Promise((resolve, reject) => {
@@ -106,6 +109,25 @@ function loadMermaid() {
     throw error;
   });
   return library;
+}
+
+/** The answer of mermaid.render, or an error after DRAW_MS: a later answer goes nowhere. */
+async function renderInTime(mermaid, source, host) {
+  let timer;
+  const tooLate = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      stuck.add(source);
+      // mermaid draws one diagram at a time: this copy would never get to the next one
+      library = null;
+      delete window.mermaid;
+      reject(new Error("the drawing did not end"));
+    }, DRAW_MS);
+  });
+  try {
+    return await Promise.race([mermaid.render(`marcel-diagram-${++drawings}`, source, host), tooLate]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Mermaid's SVG without anything that leaves the page: links, remote pictures. */
@@ -144,6 +166,8 @@ function showSource(diagram) {
 }
 
 async function draw(diagram, theme) {
+  const source = diagram.dataset.src;
+  if (stuck.has(source)) return showSource(diagram);
   const host = document.createElement("div"); // mermaid measures its text in the page
   host.className = "diagram-host";
   host.setAttribute("aria-hidden", "true");
@@ -154,7 +178,7 @@ async function draw(diagram, theme) {
       startOnLoad: false, securityLevel: "strict", theme, suppressErrorRendering: true,
       fontFamily: getComputedStyle(document.body).fontFamily,
     });
-    const { svg } = await mermaid.render(`marcel-diagram-${++drawings}`, diagram.dataset.src, host);
+    const { svg } = await renderInTime(mermaid, source, host);
     const drawing = safeSvg(svg);
     const root = drawing.querySelector("svg");
     const width = Number.parseFloat(root?.style.maxWidth);

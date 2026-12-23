@@ -564,7 +564,8 @@ button.toc-doc:hover { background: var(--surface-2); }
 
 .reading { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .picker, .sheet { scroll-margin-top: 14px; }
-.features { margin-top: 7px; }
+.features { margin-top: 7px; min-height: 38.85px; } /* one row of chips: the page below must not move when they come */
+.features > .quiet { padding-block: 8px; line-height: 1.45; }
 .chips {
   display: flex;
   gap: 8px;

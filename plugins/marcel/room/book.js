@@ -164,6 +164,9 @@ async function fetchIndex() {
 // ---------- drawing ----------
 
 function draw() {
+  const active = document.activeElement;
+  const held = el.features.contains(active) || el.thread.contains(active);
+  const former = thread ?? active?.dataset.feature;
   rows = docStatus(now.view, index);
   const target = rows.find((row) => row.there && row.file === picked) ?? followed();
   if (target) show(target);
@@ -172,6 +175,16 @@ function draw() {
   drawFeatures();
   drawThread();
   drawReader();
+  // the feature that had the focus left the documents, or has another name
+  if (held && !el.root.contains(document.activeElement)) focusFeatures(former);
+}
+
+/** Focus the list of features, on the one with the same id if there is one; else the reader. */
+function focusFeatures(former) {
+  const chips = [...el.features.querySelectorAll("[data-feature]")];
+  const id = former?.split(":")[0];
+  const same = id && chips.find((chip) => chip.dataset.feature.split(":")[0] === id);
+  (same || chips[0] || el.reader).focus({ preventScroll: true });
 }
 
 /** The document to show when the reader has not chosen: Marcel's latest, then the overview. */
@@ -324,12 +337,9 @@ function openThread(key) {
 }
 
 function closeThread({ restoreFocus = true } = {}) {
-  const key = thread;
+  if (restoreFocus) [...el.features.querySelectorAll("[data-feature]")].find((chip) => chip.dataset.feature === thread)?.focus();
   thread = null;
-  draw();
-  if (!restoreFocus) return;
-  // found again by its key: the list may have been redrawn meanwhile
-  [...el.features.querySelectorAll("[data-feature]")].find((chip) => chip.dataset.feature === key)?.focus();
+  draw(); // redraws the list, and keeps the focus there
 }
 
 // ---------- reader ----------
