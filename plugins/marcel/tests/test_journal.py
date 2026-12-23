@@ -161,9 +161,13 @@ class JournalTest(unittest.TestCase):
     def test_init_works_without_the_templates(self):
         original = mj.TEMPLATES
         self.addCleanup(setattr, mj, "TEMPLATES", original)
-        mj.TEMPLATES = self.p / "missing.md"
+        mj.TEMPLATES = self.p / "missing" / "templates.md"
         self.assertEqual(mj.init_run(self.p, "fr", "new")["status"], "active")
-        self.assertFalse((self.p / ".marcel" / "templates.md").exists())
+        copy = self.p / ".marcel" / "templates.md"
+        self.assertFalse(copy.exists())
+        copy.write_text("from an older version")  # not left behind as if it were current
+        mj.init_run(self.p, "fr", "new")
+        self.assertFalse(copy.exists())
 
     def test_init_unbinds_the_session(self):
         state = mj.init_run(self.p, "fr", "new")

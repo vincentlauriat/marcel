@@ -265,9 +265,9 @@
         {
           "type": "p",
           "t": {
-            "en": "Tested with Claude Code in the terminal, including the book and the review, new in 1.6. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
-            "fr": "Testé avec Claude Code dans le terminal, y compris le livre et la relecture, nouveaux en 1.6. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
-            "zh": "已在終端機中的 Claude Code 測試，包括 1.6 新增的書本檢視與審閱。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
+            "en": "Tested with Claude Code in the terminal, including the book and the review, new in 1.6; not yet in the Desktop app. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
+            "fr": "Testé avec Claude Code dans le terminal, y compris le livre et la relecture, nouveaux en 1.6 ; pas encore dans l'application Desktop. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
+            "zh": "已在終端機中的 Claude Code 測試，包括 1.6 新增的書本檢視與審閱；尚未在 Desktop 應用程式中測試。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
           }
         }
       ]
@@ -867,9 +867,9 @@
                 "zh": "會動到我的程式碼嗎？"
               },
               "p": {
-                "en": "No. It writes the specs in <code>docs/specs/</code>, plus one line in tracking files such as CHANGES.md or TODOS.md if your project keeps them. The control room keeps its journal in <code>.marcel/</code> and adds that folder to <code>.gitignore</code> if the folder you opened Claude in has a <code>.git</code> or a <code>.gitignore</code>.",
-                "fr": "Non. Elle écrit les specs dans <code>docs/specs/</code>, plus une ligne dans les fichiers de suivi comme CHANGES.md ou TODOS.md si votre projet en a. La salle de contrôle tient son journal dans <code>.marcel/</code> et ajoute ce dossier au <code>.gitignore</code> si le dossier où vous avez ouvert Claude contient un <code>.git</code> ou un <code>.gitignore</code>.",
-                "zh": "不會。它只在 <code>docs/specs/</code> 寫入規格，若專案有 CHANGES.md 或 TODOS.md 等追蹤檔，會各加一行。控制室的日誌保存在 <code>.marcel/</code>；若你開啟 Claude 的資料夾中有 <code>.git</code> 或 <code>.gitignore</code>，該資料夾會加入 <code>.gitignore</code>。"
+                "en": "No. It writes the specs in <code>docs/specs/</code>, plus one line in tracking files such as CHANGES.md or TODOS.md if your project keeps them. The control room keeps its journal and a copy of the document templates in <code>.marcel/</code>, and adds that folder to <code>.gitignore</code> if the folder you opened Claude in has a <code>.git</code> or a <code>.gitignore</code>.",
+                "fr": "Non. Elle écrit les specs dans <code>docs/specs/</code>, plus une ligne dans les fichiers de suivi comme CHANGES.md ou TODOS.md si votre projet en a. La salle de contrôle garde son journal et une copie des modèles de documents dans <code>.marcel/</code>, et ajoute ce dossier au <code>.gitignore</code> si le dossier où vous avez ouvert Claude contient un <code>.git</code> ou un <code>.gitignore</code>.",
+                "zh": "不會。它只在 <code>docs/specs/</code> 寫入規格，若專案有 CHANGES.md 或 TODOS.md 等追蹤檔，會各加一行。控制室的日誌與一份文件範本保存在 <code>.marcel/</code>；若你開啟 Claude 的資料夾中有 <code>.git</code> 或 <code>.gitignore</code>，該資料夾會加入 <code>.gitignore</code>。"
               }
             },
             {

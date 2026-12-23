@@ -75,10 +75,14 @@ def _write_state(project: Path, state: dict) -> None:
 
 def _copy_templates(run_dir: Path) -> None:
     """Put the templates in the project: Claude Code asks the user before reading the plugin's folder."""
+    copy = run_dir / TEMPLATES.name
     try:
-        _replace(run_dir / TEMPLATES.name, TEMPLATES.read_bytes())
-    except OSError:
-        pass  # Marcel then reads the plugin's own file
+        _replace(copy, TEMPLATES.read_bytes())
+    except OSError:  # no copy rather than an older one: Marcel then reads the plugin's own file
+        try:
+            copy.unlink()
+        except OSError:
+            pass
 
 
 def _ignore_marcel_dir(project: Path) -> None:
