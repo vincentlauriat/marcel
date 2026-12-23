@@ -559,7 +559,8 @@ button.toc-doc:hover { background: var(--surface-2); }
 .st-told .st-mark { border-style: dashed; background: transparent; }
 .toc-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 0 2px; }
 .toc-cards .label { padding: 0 8px; }
-.toc-cards > .quiet { padding: 0 8px; font-size: 12.5px; }
+.toc-cards .quiet { padding: 0 8px; font-size: 12.5px; }
+.toc-card { display: flex; flex-direction: column; gap: 8px; }
 .toc-cards .proof { padding: 9px 11px; }
 
 .reading { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -230,12 +230,14 @@ function drawCards() {
   const { check, review } = now;
   const standing = proofStanding(now.view, index);
   ui.region("book-cards", [check, review, standing], (mark) => {
+    // a note stays with its card: side by side, it would seem to be about the other one
+    const card = (proof, note) => h("div", { class: "toc-card" },
+      mark(ui.proofCard(proof, { compact: true }), `${proof.kind}:${proof.seq}`),
+      note ? h("p", { class: "quiet" }, tr(note)) : null);
     el.cards.replaceChildren(
       h("h3", { class: "label" }, tr("check.title")),
-      check ? mark(ui.proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none")),
-      standing.check === "changed" ? h("p", { class: "quiet" }, tr("stopped.stale")) : "",
-      review ? mark(ui.proofCard(review, { compact: true }), `review:${review.seq}`) : "",
-      standing.review === "revised" ? h("p", { class: "quiet" }, tr("review.stale")) : "");
+      check ? card(check, standing.check === "changed" ? "stopped.stale" : null) : h("p", { class: "quiet" }, tr("check.none")),
+      review ? card(review, standing.review === "revised" ? "review.stale" : null) : "");
   });
 }
 
