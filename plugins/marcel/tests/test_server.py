@@ -106,7 +106,10 @@ class ServerTest(unittest.TestCase):
         first = self.start()
         second = self.start()
         self.assertEqual((second["pid"], second["url"]), (first["pid"], first["url"]))
-        self.assertEqual(mj.load_state(self.p)["server"], {**first, "key": self.key})
+        version = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+        self.assertEqual(set(first), {"url", "pid", "port"})
+        self.assertEqual(mj.load_state(self.p)["server"],
+                         {**first, "key": self.key, "version": version, "room": str(PLUGIN / "room")})
         self.assertEqual(first["url"], f"http://127.0.0.1:{self.port}/?key={self.key}")
         self.assertEqual(self.cli("status"), {"running": True, "url": first["url"]})
 
@@ -129,6 +132,46 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(_gone(first["pid"]))
         self.assertEqual(self.cli("status"), {"running": False, "url": None})
         self.assertNotEqual(self.start()["pid"], first["pid"])
+
+    def test_start_replaces_the_server_of_another_plugin_version(self):
+        changes = {
+            "a server started before the fields existed": lambda server: [server.pop("version"), server.pop("room")],
+            "another version": lambda server: server.update(version="1.5.0"),
+            "another folder": lambda server: server.update(room="/plugins/marcel/1.5.0/room"),
+        }
+        for label, change in changes.items():
+            with self.subTest(label):
+                old = self.start()
+                self.assertEqual(self.start()["pid"], old["pid"])
+                server = mj.load_state(self.p)["server"]
+                change(server)
+                mj.update_state(self.p, server=server)
+                new = self.start()
+                self.assertNotEqual(new["pid"], old["pid"])
+                self.assertTrue(_gone(old["pid"]))
+                self.assertEqual(self.get("/api/book", key=True)[0], 200)
+
+    def test_an_older_server_can_still_be_seen_and_stopped(self):
+        pid = self.start()["pid"]
+        server = mj.load_state(self.p)["server"]
+        mj.update_state(self.p, server={k: server[k] for k in ("url", "pid", "port", "key")})
+        self.assertTrue(self.cli("status")["running"])
+        self.assertEqual(self.cli("stop"), {"stopped": True})
+        self.assertTrue(_gone(pid))
+
+    def test_an_unreadable_manifest_does_not_break_start(self):
+        manifest = Path(".claude-plugin") / "plugin.json"
+        for content in (None, b"{not json", b"[]", b'{"name": "marcel"}', b'{"version": ["1"]}', b"\xff"):
+            with self.subTest(content=content):
+                plugin = self.copy_plugin()
+                if content is not None:
+                    (plugin / manifest.parent).mkdir()
+                    (plugin / manifest).write_bytes(content)
+                script = plugin / "runtime" / "marcel_server.py"
+                first = self.start(script=script)
+                self.assertIsNone(mj.load_state(self.p)["server"]["version"])
+                self.assertEqual(self.start(script=script)["pid"], first["pid"])  # known as unknown: reused
+                self.assertEqual(self.get("/", key=True)[0], 200)
 
     def test_stop_never_signals_a_foreign_process(self):
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])

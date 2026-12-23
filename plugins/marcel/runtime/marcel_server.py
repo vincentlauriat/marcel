@@ -25,6 +25,7 @@ import marcel_journal as mj
 HOST = "127.0.0.1"
 ROOM = Path(__file__).resolve().parents[1] / "room"
 CHECKER = ROOM.parent / "skills" / "marcel" / "check.py"
+MANIFEST = ROOM.parent / ".claude-plugin" / "plugin.json"
 SPEC_NAMES = frozenset({
     "00-overview.md", "01-prd.md", "02-trd.md", "03-user-flows.md",
     "04-design-brief.md", "05-data-model.md", "06-implementation-plan.md",
@@ -306,6 +307,15 @@ def _running(project: Path) -> dict | None:
     return server if ours else None
 
 
+def _served_code() -> dict:
+    """What identifies the code a server runs, stored with it; an unreadable version is None."""
+    try:
+        version = json.loads(MANIFEST.read_bytes())["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        version = None
+    return {"version": version if isinstance(version, str) else None, "room": str(ROOM)}
+
+
 def _public(server: dict) -> dict:
     return {name: server[name] for name in ("url", "pid", "port")}
 
@@ -325,7 +335,7 @@ def _spawn(project: Path) -> dict:
             env={**os.environ, KEY_ENV: key},  # not in argv, where `ps` would show it
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
     server = {"port": port, "key": key, "pid": child.pid,
-              "url": f"http://{HOST}:{port}/?key={key}"}
+              "url": f"http://{HOST}:{port}/?key={key}", **_served_code()}
     try:
         deadline = time.monotonic() + START_TIMEOUT
         # probing with the key proves that the answer comes from this child
@@ -355,7 +365,12 @@ def _open_url(url: str) -> None:
 def start(project: Path, open_page: bool) -> dict:
     if mj.load_state(project) is None:
         raise RuntimeError(f"no readable Marcel run in {project}")
-    server = _running(project) or _spawn(project)
+    server = _running(project)
+    # after an upgrade, the old server lacks the new routes and its folder may be deleted
+    if server and not _served_code().items() <= server.items():
+        stop(project)
+        server = None
+    server = server or _spawn(project)
     if open_page:
         _open_url(server["url"])
     return _public(server)
