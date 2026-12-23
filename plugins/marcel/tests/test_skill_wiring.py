@@ -178,6 +178,30 @@ class SkillWiringTest(unittest.TestCase):
         order = [SKILL.index(f"\n## {t}\n") for t in ("Verification (before announcing done)", "Review", "Closing report")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_run_ends_without_python(self):
+        room = section("Control room")
+        self.assertIn("known to be missing", room)
+        self.assertIn("installer", room)
+        verification = section("Verification (before announcing done)")
+        for needle in ("cannot run", "were not checked", "*Review*", "*Closing report*"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, verification)
+        self.assertNotIn("never optional", SKILL)
+
+    def test_update_mode_ends_with_the_closing_report(self):
+        step = next(line for line in section("Update mode").splitlines() if line.startswith("5. "))
+        self.assertIn("*Closing report*", step)
+
+    def test_the_skill_names_the_marks_as_the_page_does(self):
+        strings = (ROOT / "room" / "i18n.js").read_text(encoding="utf-8")
+        label = re.search(r'"doc\.review\.revised": "([^"]+)"', strings)[1]
+        self.assertIn(f'"{label}"', section("Review"))
+
+    def test_feature_ids_are_never_reused_nor_confused(self):
+        removed = next(line for line in SKILL.splitlines() if "**Removed feature**" in line)
+        self.assertRegex(removed, r"\*Out of scope\* line .*without parentheses")
+        self.assertIn("`F5 key`", TEMPLATES)
+
     def test_only_commands_allows_reviewer(self):
         paragraph = next(line for line in SKILL.splitlines() if line.startswith("**Only these commands.**"))
         self.assertIn("one exception", paragraph)

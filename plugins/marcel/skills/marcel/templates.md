@@ -5,7 +5,7 @@ Section headings for each file. `{{...}}` marks a placeholder to replace — nev
 **Book format**, for all seven documents:
 - `# Title` on the first line (the only H1), then a purpose paragraph for a non-developer: what the document is for and when to read it. Its first line has at least 40 characters and starts with a plain word, not markup (`*`, `-`, `>`, `|`, `#`, a number). Anything else, such as a "documented on" line, comes after it.
 - Then H2 sections with H3 below, never skipping a level.
-- **Thread ids:** each PRD feature has an id (`F1`, `F2`…). Other text cites it in parentheses, exactly `(F2)` or `(F2, F5)`, never in a name cell.
+- **Thread ids:** each PRD feature has an id (`F1`, `F2`…). Other text cites it in parentheses, exactly `(F2)` or `(F2, F5)`, never in a name cell. A parenthesised `F` + number is always read as a feature id: write a keyboard key as `F5 key`, without parentheses.
 
 ---
 
