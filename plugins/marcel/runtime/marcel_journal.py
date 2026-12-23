@@ -106,6 +106,9 @@ def _backup_run(run_dir: Path) -> None:
 def init_run(project: Path, lang: str, mode: str, specs_dir: str = "docs/specs") -> dict:
     """Start a run or resume the existing one, whatever its status. Never empties a journal.
 
+    Reactivating a stopped run opens a new one in the same journal: a `run` narration marks where it
+    starts, so that nothing proven before it counts for it.
+
     The run is unbound afterwards: the hook binds it to the session of the next event, which is
     this very `init` command, so that other sessions in the same folder are never journaled.
     """
@@ -117,6 +120,8 @@ def init_run(project: Path, lang: str, mode: str, specs_dir: str = "docs/specs")
         _ignore_marcel_dir(project)
         state = load_state(project)
         if state:
+            if state.get("status") != "active":  # first, so that no run is active without its mark
+                _write_entry(project, "narration", "run", {"mode": mode})
             state = {**state, "status": "active", "session_id": None}
             _write_state(project, state)
             return state

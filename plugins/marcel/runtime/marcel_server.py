@@ -77,8 +77,16 @@ def _checker():
     return module
 
 
+def _mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
 def _book(project: Path) -> dict:
-    """What check.thread_index says of the specs folder; the empty shape when it cannot."""
+    """What check.thread_index says of the specs folder, with the time each file last changed;
+    the empty shape when it cannot."""
     empty = {"docs": [], "features": []}
     try:
         directory = _specs_dir(project)
@@ -88,7 +96,10 @@ def _book(project: Path) -> dict:
         if any((directory / name).exists() and _allowed_file(directory, name, SPEC_NAMES) is None
                for name in SPEC_NAMES):
             return empty
-        return _checker().thread_index(directory)
+        index = _checker().thread_index(directory)
+        for doc in index["docs"]:
+            doc["mtime"] = _mtime(directory / doc["file"]) if doc["exists"] else None
+        return index
     except Exception as error:
         _report(error)
         return empty

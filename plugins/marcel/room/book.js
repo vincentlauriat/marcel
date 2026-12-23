@@ -2,7 +2,7 @@
 // The book owns its DOM: room.js calls updateBook() on every change, and only what changed is redrawn,
 // so that reading position, focus and the open thread survive live updates.
 // Two sources, both facts: the journal (what was written, and when) and /api/book (what is on disk).
-import { docStatus, documentMarks, threadRows } from "./model.js";
+import { docStatus, documentMarks, proofStanding, threadRows } from "./model.js";
 import { renderDiagrams, toHtml, toInlineHtml, toPlainText } from "./reader.js";
 
 const SETTLE_MS = 300; // Marcel often writes a document in several steps
@@ -16,13 +16,13 @@ const theme = () => (dark.matches ? "dark" : "neutral");
 const number = (file) => file.slice(0, 2);
 
 let ui = null; // helpers of room.js: h, tr, region, keepFocus, proofCard, onChange
-let now = null; // what room.js last said: view, run, wanted, check, review, checkNote
+let now = null; // what room.js last said: view, run, wanted, check, review
 let el = null; // the parts of the book
 let rows = []; // docStatus of the seven documents
 
 let index = null; // last good answer of /api/book, with the writes it was asked for
 let indexFailed = false;
-let indexKey = null; // the writes it was asked for
+let indexKey = null; // what the journal knew when it was asked for: writes and proofs
 let indexTimer = null;
 let indexTicket = 0;
 
@@ -89,21 +89,29 @@ export function mountBook(container, helpers) {
     if (event.key === "Escape" && thread !== null && !el.root.hidden) closeThread();
   });
   wide.addEventListener("change", coverReader);
+  // an edit made by hand has no journal entry: look at the files again when the reader comes back
+  document.addEventListener("visibilitychange", lookAgain);
+  window.addEventListener("focus", lookAgain);
   dark.addEventListener("change", () => {
     if (shown.article) renderDiagrams(shown.article, theme());
   });
 }
 
-/** Takes the latest view. Returns the documents as the book knows them, and whether it is open. */
+/**
+ * Takes the latest view. Returns the documents as the book knows them, what the last proofs say of
+ * them together, and whether the book is open.
+ */
 export function updateBook(next) {
   if (next.run !== now?.run) forget();
+  // a new run of the same project: follow it, rather than what was picked in the one before
+  else if (next.view.runSeq !== now.view.runSeq) picked = anchor = thread = null;
   now = next;
   followIndex();
   rows = docStatus(now.view, index);
   const open = now.wanted && rows.some((row) => row.there);
   el.root.hidden = !open;
   if (open) draw();
-  return { rows, open };
+  return { rows, standing: proofStanding(now.view, index), open };
 }
 
 function forget() {
@@ -119,12 +127,19 @@ function forget() {
 // ---------- /api/book ----------
 
 function followIndex() {
-  const key = JSON.stringify(now.view.docWrites);
+  const { docWrites, checkPoint, reviewPoint } = now.view;
+  const key = JSON.stringify([docWrites, checkPoint?.seq, reviewPoint?.seq]);
   if (key === indexKey) return;
   const first = indexKey === null;
   indexKey = key;
   clearTimeout(indexTimer);
   indexTimer = setTimeout(fetchIndex, first ? 0 : SETTLE_MS);
+}
+
+function lookAgain() {
+  if (document.hidden || indexKey === null) return;
+  clearTimeout(indexTimer); // both events come together
+  indexTimer = setTimeout(fetchIndex, SETTLE_MS);
 }
 
 async function fetchIndex() {
@@ -199,13 +214,15 @@ function drawContents() {
 
 function drawCards() {
   const { h, tr } = ui;
-  const { check, review, checkNote } = now;
-  ui.region("book-cards", [check, review, checkNote], (mark) => {
+  const { check, review } = now;
+  const standing = proofStanding(now.view, index);
+  ui.region("book-cards", [check, review, standing], (mark) => {
     el.cards.replaceChildren(
       h("h3", { class: "label" }, tr("check.title")),
       check ? mark(ui.proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none")),
-      checkNote ? h("p", { class: "quiet" }, tr(checkNote)) : "",
-      review ? mark(ui.proofCard(review, { compact: true }), `review:${review.seq}`) : "");
+      standing.check === "changed" ? h("p", { class: "quiet" }, tr("stopped.stale")) : "",
+      review ? mark(ui.proofCard(review, { compact: true }), `review:${review.seq}`) : "",
+      standing.review === "revised" ? h("p", { class: "quiet" }, tr("review.stale")) : "");
   });
 }
 
@@ -376,7 +393,9 @@ function settleOnceDrawn() {
 }
 
 function show(row) {
-  const version = now.view.docWrites[row.file];
+  // written by the run, or changed on disk by anyone
+  const mtime = index?.docs.find((doc) => doc.file === row.file)?.mtime ?? null;
+  const version = `${now.view.docWrites[row.file]} ${mtime}`;
   const arrived = row.there && shown.status === "waiting";
   if (row.file !== shown.file || arrived) {
     clearTimeout(shown.timer);

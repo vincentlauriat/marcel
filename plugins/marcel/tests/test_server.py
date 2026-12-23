@@ -383,6 +383,16 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(all(doc["exists"] for doc in book["docs"]))
         self.assertIn("F1", [feature["id"] for feature in book["features"]])
 
+    def test_book_gives_the_time_of_each_file(self):
+        specs = self.copy_book()
+        (specs / "05-data-model.md").unlink()
+        os.utime(specs / "01-prd.md", (1_700_000_000.25, 1_700_000_000.25))
+        self.start()
+        times = {doc["file"]: doc["mtime"] for doc in self.book()["docs"]}
+        self.assertEqual(times["01-prd.md"], 1_700_000_000.25)
+        self.assertIsNone(times["05-data-model.md"])
+        self.assertAlmostEqual(times["02-trd.md"], (specs / "02-trd.md").stat().st_mtime, places=3)
+
     def test_book_partial(self):
         specs = self.copy_book()
         (specs / "05-data-model.md").unlink()
@@ -397,7 +407,7 @@ class ServerTest(unittest.TestCase):
     def test_book_without_specs_folder_yet(self):
         self.start()
         book = self.book()
-        self.assertEqual([doc["exists"] for doc in book["docs"]], [False] * 7)
+        self.assertEqual([(doc["exists"], doc["mtime"]) for doc in book["docs"]], [(False, None)] * 7)
 
     def test_book_outside_project(self):
         outside = tempfile.TemporaryDirectory()

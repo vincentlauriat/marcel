@@ -35,6 +35,29 @@ function proof(seq, data) {
   };
 }
 
+const TOLERANCE_MS = 2000; // between a file's own time and the journal's
+
+/**
+ * The one rule for what a proof covers, used by the marks, the cards and the stopped panel.
+ * `point` is when the proof saw the documents ({seq, time}, time in ms). A document it covers has
+ * neither been written since by the run, nor been changed since on disk (`mtime`, in seconds, which
+ * also tells of edits nobody journaled). An unknown time takes nothing away.
+ */
+const covers = (point, writtenSeq, mtime) =>
+  !(writtenSeq > point.seq || (Number.isFinite(mtime) && mtime * 1000 > point.time + TOLERANCE_MS));
+
+function reviewMark(point, writtenSeq, mtime) {
+  if (!point) return "none";
+  return covers(point, writtenSeq, mtime) ? "reviewed" : "revised";
+}
+
+// the checker judges the set as a whole: its last run decides for every document
+function checkMark(point, writtenSeq, mtime) {
+  if (!point) return "none";
+  if (!covers(point, writtenSeq, mtime)) return "changed"; // it never saw the current text
+  return point.ok ? "passed" : "failed";
+}
+
 export function reduce(snapshotState, events) {
   const state = snapshotState ?? {}; // the snapshot sends null without a readable state.json
   const status = text(state.status) ?? "active";
@@ -49,9 +72,9 @@ export function reduce(snapshotState, events) {
   const doing = new Map(); // agent_id (null is Marcel) -> last command or written path
   const rounds = new Map(); // n -> round
   const proofs = [];
-  const starts = new Map(); // agent_id -> seq of its first start
-  const reviews = new Map(); // agent_id -> {seq, data} of its first well-formed review fact
-  let checkRun = { seq: -Infinity, ok: false }; // last run of the checker on the documents
+  const starts = new Map(); // agent_id -> {seq, time} of its first start
+  const reviews = new Map(); // agent_id -> {seq, time, data} of its first well-formed review fact
+  let checkPoint = null; // {seq, time, ok} of the last run of the checker on the documents
   // toldSeq and writtenSeq: last doc narration and last file_write of each document
   const docs = SPEC_FILES.map((file) => ({ file, title: null, toldSeq: -Infinity, writtenSeq: -Infinity }));
   // only an explicit "." means the project root
@@ -59,9 +82,9 @@ export function reduce(snapshotState, events) {
   const prefix = specsDir && specsDir !== "." ? `${specsDir}/` : "";
 
   const facts = {
-    agent_start({ agent_id, agent_type }, seq) {
+    agent_start({ agent_id, agent_type }, seq, time) {
       if (!text(agent_id)) return;
-      starts.set(agent_id, Math.min(seq, starts.get(agent_id) ?? Infinity));
+      if (!(starts.get(agent_id)?.seq < seq)) starts.set(agent_id, { seq, time });
       agents.set(agent_id, { role: text(agent_type) ?? "agent", active: true });
       doing.delete(agent_id);
     },
@@ -69,18 +92,18 @@ export function reduce(snapshotState, events) {
       const agent = agents.get(agent_id);
       if (agent) agent.active = false;
     },
-    command(data, seq) {
+    command(data, seq, time) {
       if (!text(data.command)) return;
       doing.set(data.agent_id ?? null, data.command);
       if (data.tag === "check" || data.tag === "test") proofs.push(proof(seq, data));
-      if (data.tag === "check" && !isSelfTest(data.command) && seq > checkRun.seq) {
-        checkRun = { seq, ok: data.ok === true };
+      if (data.tag === "check" && !isSelfTest(data.command) && !(checkPoint?.seq > seq)) {
+        checkPoint = { seq, time, ok: data.ok === true };
       }
     },
-    review(data, seq) {
+    review(data, seq, time) {
       const { agent_id, blocking, minor } = data;
       if (!text(agent_id) || !isCount(blocking) || !isCount(minor)) return;
-      if (!(reviews.get(agent_id)?.seq < seq)) reviews.set(agent_id, { seq, data });
+      if (!(reviews.get(agent_id)?.seq < seq)) reviews.set(agent_id, { seq, time, data });
     },
     file_write({ path, agent_id }, seq) {
       if (!text(path)) return;
@@ -124,39 +147,42 @@ export function reduce(snapshotState, events) {
   };
 
   const handlers = { fact: facts, narration: narrations };
-  const seen = new Set(); // the stream can repeat what the snapshot already holds
+  const entries = new Map(); // by seq: the stream can repeat what the snapshot already holds
   for (const event of events) {
     if (!isObject(event) || !isObject(event.data)) continue;
-    if (!Number.isInteger(event.seq) || seen.has(event.seq)) continue;
-    seen.add(event.seq);
-    if (!Object.hasOwn(handlers, event.kind)) continue;
-    const byType = handlers[event.kind];
-    if (Object.hasOwn(byType, event.type)) byType[event.type](event.data, event.seq);
+    if (Number.isInteger(event.seq) && !entries.has(event.seq)) entries.set(event.seq, event);
+  }
+  // one journal can hold several runs: only what follows the last mark is about this one
+  let runSeq = null;
+  for (const { seq, kind, type } of entries.values()) {
+    if (kind === "narration" && type === "run" && seq > (runSeq ?? -Infinity)) runSeq = seq;
+  }
+  const formerAgents = new Set(); // started in an earlier run
+  for (const { seq, ts, kind, type, data } of entries.values()) {
+    if (runSeq !== null && seq < runSeq) {
+      if (kind === "fact" && type === "agent_start") formerAgents.add(data.agent_id);
+      continue;
+    }
+    if (!Object.hasOwn(handlers, kind)) continue;
+    const byType = handlers[kind];
+    if (Object.hasOwn(byType, type)) byType[type](data, seq, Date.parse(ts));
   }
 
   // the latest reviewer decides. It saw the documents as they were when it started: the earliest
   // of its start and its verdict, so that a reviewer resumed afterwards covers no later write
   let reviewSeq = -Infinity;
-  let reviewedSince = -Infinity;
-  for (const [agentId, { seq, data }] of reviews) {
+  let reviewPoint = null; // {seq, time}
+  for (const [agentId, { seq, time, data }] of reviews) {
+    const start = starts.get(agentId);
+    // it read the documents of the earlier run, whenever its verdict comes
+    if (!start && formerAgents.has(agentId)) continue;
     const { agent_type, blocking, minor } = data;
     proofs.push({ seq, ok: blocking === 0, kind: "review", blocking, minor, label: text(agent_type) ?? "agent" });
     if (seq > reviewSeq) {
       reviewSeq = seq;
-      reviewedSince = Math.min(seq, starts.get(agentId) ?? Infinity);
+      reviewPoint = start?.seq < seq ? start : { seq, time };
     }
   }
-  // a document never written during the run has not been written since
-  const reviewState = ({ writtenSeq }) => {
-    if (!reviews.size) return "none";
-    return writtenSeq < reviewedSince ? "reviewed" : "revised";
-  };
-  // the checker judges the set as a whole: its last run decides for every document
-  const checkState = ({ writtenSeq }) => {
-    if (checkRun.seq === -Infinity) return "none";
-    if (checkRun.seq < writtenSeq) return "changed"; // it never saw the current text
-    return checkRun.ok ? "passed" : "failed";
-  };
 
   // any status but "active" ends the run (stopped_after_specs, stopped_early…), and so does a
   // stop narration not followed by a resuming one
@@ -184,46 +210,73 @@ export function reduce(snapshotState, events) {
     ],
     rounds: [...rounds.values()].sort((a, b) => a.n - b.n),
     docs: docs.map((doc) => {
-      const check = checkState(doc);
+      // as far as the journal knows: docStatus also looks at the files
+      const check = checkMark(checkPoint, doc.writtenSeq);
       return {
-        file: doc.file, title: doc.title, state: docState(doc), review: reviewState(doc), check, checked: check === "passed",
+        file: doc.file, title: doc.title, state: docState(doc), review: reviewMark(reviewPoint, doc.writtenSeq), check, checked: check === "passed",
       };
     }),
-    reviewed: reviews.size > 0,
+    reviewed: reviewPoint !== null,
+    // when the last review and the last check saw the documents, and where this run starts
+    reviewPoint,
+    checkPoint,
+    runSeq,
     proofs: proofs.sort((a, b) => b.seq - a.seq), // newest first
     coach,
     decision,
     stopped,
     // stopped before the end, as opposed to the pause after the specifications
     stoppedEarly: status !== "active" && status !== "stopped_after_specs",
-    // seq of the last file_write of a spec file: a check older than it did not see the current text
-    specsWrittenSeq: docs.reduce((last, doc) => (doc.writtenSeq > (last ?? -Infinity) ? doc.writtenSeq : last), null),
     // the document Marcel announced last, and the last write of each one: what the book follows
     lastTold: docs.reduce((last, doc) => (doc.toldSeq > (last?.toldSeq ?? -Infinity) ? doc : last), null)?.file ?? null,
     docWrites: Object.fromEntries(docs.map(({ file, writtenSeq }) => [file, writtenSeq > -Infinity ? writtenSeq : null])),
   };
 }
 
+const onDisk = (index, file) => (index?.docs ?? []).find((doc) => doc.file === file);
+
+/** Whether the index says that a document is not there, and is not older than its last write. */
+const isGone = (view, index, file) =>
+  onDisk(index, file)?.exists === false && index.writes?.[file] === view.docWrites[file];
+
 /**
  * The documents as the book shows them: what the journal says, corrected by what is on disk
  * (`index` is /api/book, with the `writes` known when it was asked for). An index that is missing,
  * empty or older than the last write of a document takes nothing away from it. Only the disk
- * vouches for a document the journal did not see: that one is "existing", not "pending".
+ * vouches for a document the journal did not see: that one is "existing", not "pending". A file
+ * changed after a proof loses that proof, and nothing on disk ever gives one.
  */
 export function docStatus(view, index) {
-  const known = new Map((index?.docs ?? []).map((doc) => [doc.file, doc.exists === true]));
-  return view.docs.map(({ file, state, review, check }) => {
+  return view.docs.map(({ file, state }) => {
     const write = view.docWrites[file];
-    const gone = known.get(file) === false && index.writes?.[file] === write;
-    const exists = known.get(file) || (write !== null && !gone);
+    const known = onDisk(index, file);
+    const exists = known?.exists === true || (write !== null && !isGone(view, index, file));
+    const seen = [write ?? -Infinity, known?.mtime];
     return {
       file,
       state: exists && state === "pending" ? "existing" : state,
       there: exists || state === "written", // the index can be older than the last write
-      review: exists ? review : "none",
-      check: exists ? check : "none",
+      review: exists ? reviewMark(view.reviewPoint, ...seen) : "none",
+      check: exists ? checkMark(view.checkPoint, ...seen) : "none",
     };
   });
+}
+
+/**
+ * What the last review and the last check say of the seven documents taken together, as they are
+ * now: {review, check}, in the words of docStatus. One changed or deleted document is enough.
+ */
+export function proofStanding(view, index) {
+  const rows = docStatus(view, index);
+  const gone = view.docs.some(({ file }) => isGone(view, index, file));
+  const changed = (key, mark) => rows.some((row) => row[key] === mark);
+  let review = "none";
+  if (view.reviewPoint) review = gone || changed("review", "revised") ? "revised" : "reviewed";
+  let check = "none";
+  // a missing document can be what a failed check found: that is not a change
+  if (view.checkPoint?.ok) check = gone || changed("check", "changed") ? "changed" : "passed";
+  else if (view.checkPoint) check = changed("check", "changed") ? "changed" : "failed";
+  return { review, check };
 }
 
 const STATE_MARKS = { pending: "off", writing: "told", written: "on", existing: "on" };

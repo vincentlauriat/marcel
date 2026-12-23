@@ -193,20 +193,16 @@ const kindOf = (p) => (p.kind === "check" && isSelfTest(p.label) ? "self-test" :
 /** The latest proof of a kind. "check" is the checker run on the documents: its self-test proves the checker. */
 const latest = (kind) => view.proofs.find((p) => kindOf(p) === kind) ?? null;
 
-/** What the last check says about the documents as they are now. */
-function checkWording(check) {
-  if (!check) return "stopped.unverified";
-  // a check run before the last write did not see the current text
-  if (view.specsWrittenSeq !== null && check.seq < view.specsWrittenSeq) return "stopped.stale";
-  return check.ok ? "stopped.verified" : "stopped.failed";
-}
+// what the last check says about the documents as they are now (proofStanding in model.js)
+const CHECK_WORDING = {
+  none: "stopped.unverified", changed: "stopped.stale", passed: "stopped.verified", failed: "stopped.failed",
+};
 
-function stoppedPanel(specsDir, documents) {
+function stoppedPanel(specsDir, documents, standing) {
   const written = documents.filter((d) => d.state === "written" || d.state === "existing").length;
-  const check = latest("check");
   const early = view.stoppedEarly;
   // with nothing written, there is nothing a check could say
-  const wording = early && !written ? null : tr(checkWording(check));
+  const wording = early && !written ? null : tr(CHECK_WORDING[standing.check]);
   return h("div", { class: "stopped", role: "note" },
     h("span", { class: "stopped-icon", "aria-hidden": "true" }, h("i"), h("i")),
     h("div", {},
@@ -263,7 +259,7 @@ function proofCard(p, { compact = false } = {}) {
 }
 
 /** The list of documents to come, before there is one to read. */
-function pendingBook(mark) {
+function pendingBook(mark, standing) {
   const written = view.docs.filter((d) => d.state === "written").length;
   const check = latest("check");
   return h("div", { class: "book" },
@@ -281,7 +277,8 @@ function pendingBook(mark) {
         `${doc.file}:${doc.state}`)))),
     h("div", { class: "block check" },
       h("div", { class: "block-head" }, h("h3", {}, tr("check.title"))),
-      check ? mark(proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none"))));
+      check ? mark(proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none")),
+      standing.check === "changed" ? h("p", { class: "quiet" }, tr("stopped.stale")) : null));
 }
 
 function upcoming() {
@@ -294,20 +291,19 @@ function renderStage() {
   const specsDir = snapshotState?.specs_dir || "docs/specs";
   const check = latest("check");
   // the book has its own place beside #stage-body: it is never rebuilt with the rest
-  const { rows, open } = updateBook({
+  const { rows, standing, open } = updateBook({
     view, check, review: latest("review"),
-    checkNote: check && checkWording(check) === "stopped.stale" ? "stopped.stale" : null,
     run: [snapshotState?.started_at, specsDir, restarts].join(" "),
     wanted: n === 2,
   });
   $("shell").classList.toggle("is-reading", open);
-  const slice = [lang, n, view.stopped, view.stoppedEarly, view.rounds, view.docs, rows, check, live, specsDir, open];
+  const slice = [lang, n, view.stopped, view.stoppedEarly, view.rounds, view.docs, rows, standing, check, live, specsDir, open];
   region("stage", slice, (mark) => {
     const parts = [stageHeader(n)];
-    if (view.stopped && live) parts.push(stoppedPanel(specsDir, rows));
+    if (view.stopped && live) parts.push(stoppedPanel(specsDir, rows, standing));
     if (n === 1) parts.push(interview(mark));
     else if (n > UNLOCKED_MAX) parts.push(upcoming());
-    else if (!open) parts.push(pendingBook(mark));
+    else if (!open) parts.push(pendingBook(mark, standing));
     $("stage-body").replaceChildren(...parts);
   });
 }
@@ -393,7 +389,7 @@ async function fetchSnapshot() {
   return merged.restarted;
 }
 
-// the stream carries journal entries only: a chapter change or a stop also changes state.json
+// the stream carries journal entries only: a new run, a chapter change or a stop also changes state.json
 function scheduleRefetch(delay = REFETCH_MS) {
   clearTimeout(refetchTimer);
   refetchTimer = setTimeout(async () => {
@@ -426,8 +422,8 @@ function openStream() {
     const wasStopped = view?.stopped;
     if (!add(entry)) return;
     render();
-    // a resumed run sets its status back without a journal entry of its own
-    if (entry.kind === "narration" && (entry.type === "chapter" || entry.type === "stop" || wasStopped)) {
+    // a run may also have been resumed without a journal entry of its own
+    if (entry.kind === "narration" && (["run", "chapter", "stop"].includes(entry.type) || wasStopped)) {
       scheduleRefetch();
     }
   };

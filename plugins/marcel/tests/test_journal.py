@@ -65,7 +65,34 @@ class JournalTest(unittest.TestCase):
         state = mj.init_run(self.p, "en", "existing")
         self.assertEqual(state, {**first, "chapter": 2})
         self.assertEqual(mj.active_state(self.p), state)
-        self.assertEqual(self.journal().read_bytes(), before)
+        self.assertTrue(self.journal().read_bytes().startswith(before))
+
+    def test_init_marks_a_new_run_only_after_a_stopped_one(self):
+        def markers():
+            return [(e["seq"], e["kind"], e["data"]) for e in mj.read(self.p) if e["type"] == "run"]
+
+        mj.init_run(self.p, "fr", "new")
+        mj.append(self.p, "fact", "ping", {})
+        mj.init_run(self.p, "fr", "update")  # still active: the same run goes on
+        self.assertEqual(markers(), [])
+        for n, status in enumerate(("stopped_after_specs", "stopped_early"), start=2):
+            mj.update_state(self.p, status=status)
+            mj.init_run(self.p, "fr", "update")
+            self.assertEqual(len(mj.read(self.p)), n)
+            self.assertEqual(markers()[-1], (n, "narration", {"mode": "update"}))
+            mj.init_run(self.p, "fr", "update")
+            self.assertEqual(len(mj.read(self.p)), n)
+        # a run set aside as unusable starts a new journal, not a second run of the old one
+        (self.p / ".marcel" / "state.json").write_text("{not json")
+        mj.init_run(self.p, "fr", "new")
+        self.assertEqual(mj.read(self.p), [])
+
+    def test_init_that_cannot_journal_the_new_run_leaves_the_old_one_stopped(self):
+        mj.init_run(self.p, "fr", "new")
+        mj.update_state(self.p, status="stopped_after_specs")
+        with mock.patch.object(mj, "_write_entry", side_effect=OSError("disk full")):
+            self.assertRaises(OSError, mj.init_run, self.p, "fr", "new")
+        self.assertIsNone(mj.active_state(self.p))
 
     def test_init_backs_up_corrupt_state(self):
         run_dir = self.p / ".marcel"

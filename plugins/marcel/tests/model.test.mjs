@@ -1,7 +1,7 @@
 // Run with `node --test`. Needs Node >= 22.7: model.js is loaded as ESM without a package.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHAPTERS, UNLOCKED_MAX, docStatus, documentMarks, isSelfTest, mergeSnapshot, reduce, threadRows } from "../room/model.js";
+import { CHAPTERS, UNLOCKED_MAX, docStatus, documentMarks, isSelfTest, mergeSnapshot, proofStanding, reduce, threadRows } from "../room/model.js";
 import { STRINGS, t } from "../room/i18n.js";
 import { oneLine, shortCommand } from "../room/format.js";
 import { readFileSync } from "node:fs";
@@ -286,13 +286,6 @@ test("oneLine flattens and cuts", () => {
   assert.equal(oneLine("abcdef", 4), "abc…");
 });
 
-test("specsWrittenSeq is the last write of a spec file", () => {
-  assert.equal(reduce(state(), []).specsWrittenSeq, null);
-  const first = write("docs/specs/01-prd.md");
-  const other = write("notes.md");
-  assert.equal(reduce(state(), [first, other]).specsWrittenSeq, first.seq);
-});
-
 test("t falls back to english and fills variables", () => {
   const key = Object.keys(STRINGS.en)[0];
   assert.equal(t("xx", key), STRINGS.en[key]);
@@ -449,7 +442,7 @@ test("the review and book strings exist in every language", () => {
     "book.later", "book.reader.loading", "book.diagram.error",
     "doc.state.existing", "doc.unchecked", "doc.check.failed", "doc.check.changed", "book.follow", "book.stale", "book.reader.error", "book.thread.none",
     "book.thread.error", "book.thread.nothing", "book.thread.done", "book.thread.close",
-    "book.thread.built", "book.thread.source",
+    "book.thread.built", "book.thread.source", "review.stale",
   ];
   for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
     for (const key of keys) assert.ok(Object.hasOwn(STRINGS[lang], key), `${lang}.${key}`);
@@ -572,6 +565,182 @@ test("three marks per document, each with its own words and shape", () => {
   for (const lang of ["fr", "en", "pt-BR", "pt-PT"]) {
     assert.equal(new Set(checks.map(([, key]) => t(lang, key))).size, 4, lang);
   }
+});
+
+// ---------- text changed without a journal entry: only the file's own time tells ----------
+
+const T0 = Date.parse("2026-12-22T10:00:00.000Z") / 1000; // the ts of every entry above
+const at = (event, seconds) => ({ ...event, ts: new Date((T0 + seconds) * 1000).toISOString() });
+/** /api/book with all seven files last changed at T0, except those of `times` (seconds after T0; null: gone). */
+const dated = (view, times = {}) => ({
+  writes: view.docWrites, features: [],
+  docs: SPECS.map((file) => {
+    const time = file in times ? times[file] : 0;
+    return { file, title: null, exists: time !== null, mtime: time === null ? null : T0 + time };
+  }),
+});
+const marksOf = (view, index, file) => {
+  const { review, check } = row(view, index, file);
+  return [review, check];
+};
+const standing = (view, index) => {
+  const { review, check } = proofStanding(view, index);
+  return [review, check];
+};
+const proven = () => [...writeAll(), at(reviewerStart(), 10), at(review(), 100), at(command("check"), 200)];
+
+test("a file changed after a proof is no longer what the proof saw", () => {
+  const view = reduce(state(), proven());
+  const of = (seconds) => marksOf(view, dated(view, { "02-trd.md": seconds }), "02-trd.md");
+  assert.deepEqual(of(0), ["reviewed", "passed"]);
+  // the reviewer read the text as it was when it started, not when it answered
+  assert.deepEqual(of(50), ["revised", "passed"]);
+  assert.deepEqual(of(300), ["revised", "changed"]);
+  // the others keep their marks
+  assert.deepEqual(marksOf(view, dated(view, { "02-trd.md": 300 }), "01-prd.md"), ["reviewed", "passed"]);
+});
+
+test("two seconds of tolerance between a file's time and the journal's", () => {
+  const view = reduce(state(), proven());
+  for (const [seconds, expected] of [[12, "reviewed"], [12.5, "revised"], [202, "passed"], [202.5, "changed"]]) {
+    const marks = marksOf(view, dated(view, { "02-trd.md": seconds }), "02-trd.md");
+    assert.equal(marks[expected === "passed" || expected === "changed" ? 1 : 0], expected, String(seconds));
+  }
+});
+
+test("a review without a start is dated by its own fact, and a failed check can be outdated too", () => {
+  const view = reduce(state(), [...writeAll(), at(review(), 100), at(command("check", { ok: false }), 200)]);
+  assert.deepEqual(marksOf(view, dated(view, { "02-trd.md": 50 }), "02-trd.md"), ["reviewed", "failed"]);
+  assert.deepEqual(marksOf(view, dated(view, { "02-trd.md": 150 }), "02-trd.md"), ["revised", "failed"]);
+  assert.deepEqual(marksOf(view, dated(view, { "02-trd.md": 250 }), "02-trd.md"), ["revised", "changed"]);
+});
+
+test("no file time, or no readable journal time, takes nothing away", () => {
+  const view = reduce(state(), proven());
+  const without = dated(view);
+  for (const mtime of [null, undefined, "2030", NaN]) {
+    for (const entry of without.docs) entry.mtime = mtime;
+    assert.deepEqual(marksOf(view, without, "02-trd.md"), ["reviewed", "passed"], String(mtime));
+  }
+  for (const ts of [undefined, null, "yesterday"]) {
+    const undated = reduce(state(), proven().map((event) => ({ ...event, ts })));
+    assert.deepEqual(marksOf(undated, dated(undated, { "02-trd.md": 9999 }), "02-trd.md"), ["reviewed", "passed"], String(ts));
+  }
+});
+
+test("a file's time never makes a document reviewed or checked", () => {
+  // written by the journal after both proofs, whatever the file says
+  const events = [...proven(), at(write("docs/specs/02-trd.md"), 300)];
+  const view = reduce(state(), events);
+  assert.deepEqual(marksOf(view, dated(view, { "02-trd.md": -500 }), "02-trd.md"), ["revised", "changed"]);
+  const bare = reduce(state(), writeAll());
+  assert.deepEqual(marksOf(bare, dated(bare, { "02-trd.md": -500 }), "02-trd.md"), ["none", "none"]);
+});
+
+test("an index older than a proof says nothing against it", () => {
+  const before = reduce(state(), proven());
+  const old = dated(before, { "02-trd.md": 300 });
+  assert.deepEqual(marksOf(before, old, "02-trd.md"), ["revised", "changed"]);
+  // checked again since: the time this index knows is before the new check
+  const events = [...proven(), at(write("docs/specs/02-trd.md"), 300), at(command("check"), 400)];
+  assert.deepEqual(marksOf(reduce(state(), events), old, "02-trd.md"), ["revised", "passed"]);
+});
+
+test("what the last check and the last review say of the documents as they are now", () => {
+  assert.deepEqual(standing(reduce(state(), writeAll()), null), ["none", "none"]);
+  const view = reduce(state(), proven());
+  for (const index of [...UNKNOWN, dated(view)]) assert.deepEqual(standing(view, index), ["reviewed", "passed"]);
+  // one document is enough, whether the journal or its file says so
+  assert.deepEqual(standing(view, dated(view, { "05-data-model.md": 50 })), ["revised", "passed"]);
+  assert.deepEqual(standing(view, dated(view, { "05-data-model.md": 300 })), ["revised", "changed"]);
+  const edited = reduce(state(), [...proven(), write("docs/specs/05-data-model.md")]);
+  for (const index of [...UNKNOWN, dated(edited)]) assert.deepEqual(standing(edited, index), ["revised", "changed"]);
+  // a document deleted since is a change too, even one the run never wrote
+  assert.deepEqual(standing(view, dated(view, { "05-data-model.md": null })), ["revised", "changed"]);
+  const unwritten = reduce(state(), [reviewerStart(), review(), command("check")]);
+  assert.deepEqual(standing(unwritten, null), ["reviewed", "passed"]);
+  assert.deepEqual(standing(unwritten, dated(unwritten, { "05-data-model.md": null })), ["revised", "changed"]);
+  // a missing document may be the very problem the check found
+  const failed = reduce(state(), [...writeAll(), command("check", { ok: false })]);
+  assert.deepEqual(standing(failed, dated(failed)), ["none", "failed"]);
+  assert.deepEqual(standing(failed, dated(failed, { "05-data-model.md": null })), ["none", "failed"]);
+});
+
+// ---------- several runs in one journal ----------
+
+const newRun = (mode = "update") => narration("run", { mode });
+
+test("a new run starts afresh: nothing before it counts", () => {
+  const first = [
+    narration("chapter", { n: 2 }), narration("round", { n: 1, title: "t", summary: ["a"] }), narration("coach", { text: "old" }),
+    fact("agent_start", { agent_id: "a1", agent_type: "Explore" }), command("other"), ...proven(), command("test"),
+    narration("doc", { file: "01-prd.md", title: "PRD" }), narration("decision", { question: "Old?" }), narration("stop", { reason: "after_specs" }),
+  ];
+  const mark = newRun();
+  const view = reduce(state(), [...first, mark]);
+  assert.deepEqual({ ...view, runSeq: null }, reduce(state(), []));
+  assert.equal(view.runSeq, mark.seq);
+  // its documents are there, and nothing more is known of them
+  for (const r of docStatus(view, dated(view))) {
+    assert.deepEqual(r, { file: r.file, state: "existing", there: true, review: "none", check: "none" });
+  }
+  assert.deepEqual(standing(view, dated(view)), ["none", "none"]);
+});
+
+test("the second run's silent reviewer leaves the documents not reviewed, without a review card", () => {
+  const first = [...proven(), narration("stop", { reason: "after_specs" })];
+  const second = [newRun(), ...writeAll(), reviewerStart("r2"),
+    fact("agent_stop", { agent_id: "r2", agent_type: "marcel:spec-reviewer" }), command("check")];
+  const view = reduce(state(), [...first, ...second]);
+  assert.deepEqual(view.docs.map((d) => d.review), all("none"));
+  assert.deepEqual(view.proofs.map((p) => p.kind), ["check"]);
+  assert.deepEqual([view.reviewed, view.stopped, standing(view, null)], [false, false, ["none", "passed"]]);
+});
+
+test("a run resumed while active has no mark and keeps everything", () => {
+  const events = [narration("round", { n: 1, title: "t", summary: [] }), ...proven()];
+  const view = reduce(state(), [...events, narration("chapter", { n: 2 })]);
+  assert.deepEqual([view.runSeq, view.rounds.length, view.proofs.length], [null, 1, 2]);
+  assert.deepEqual(view.docs.map((d) => d.review), all("reviewed"));
+  // the same words as a fact, or as something else, are not the mark
+  const odd = [fact("run", { mode: "new" }), entry("rumour", "run", {}), narration("run", null)];
+  assert.equal(reduce(state(), [...events, ...odd]).runSeq, null);
+});
+
+test("the last mark decides, in whatever order the events come", () => {
+  const one = [...proven(), narration("stop", { reason: "after_specs" })];
+  const two = [newRun("new"), narration("round", { n: 1, title: "two", summary: [] }), ...writeAll(), command("check", { ok: false })];
+  const three = [newRun(), narration("round", { n: 2, title: "three", summary: [] }), write("docs/specs/01-prd.md")];
+  const ordered = [...one, ...two, ...three];
+  const view = reduce(state(), ordered);
+  assert.deepEqual([view.rounds.map((r) => r.title), view.proofs, view.runSeq], [["three"], [], three[0].seq]);
+  assert.deepEqual([doc(view, "01-prd.md").state, doc(view, "02-trd.md").state], ["written", "pending"]);
+  const shuffles = [[...ordered].reverse(), [...three, ...one, ...two], [...ordered].sort((a, b) => (a.seq % 7) - (b.seq % 7))];
+  for (const events of shuffles) assert.deepEqual(reduce(state(), events), view);
+});
+
+test("a verdict of the previous run's reviewer that lands in the new run is not this run's review", () => {
+  const late = [...writeAll(), reviewerStart(), narration("stop", { reason: "early" }), newRun(), write("docs/specs/01-prd.md"), review()];
+  const view = reduce(state(), late);
+  assert.deepEqual([view.reviewed, view.proofs, doc(view, "02-trd.md").review], [false, [], "none"]);
+  // started again in this run, it did read these documents
+  const again = reduce(state(), [...late.slice(0, -1), reviewerStart(), review()]);
+  assert.deepEqual(again.docs.map((d) => d.review), all("reviewed"));
+});
+
+test("the journal two real runs give (written by test_two_runs.py)", () => {
+  const events = readFileSync(new URL("./fixtures/two_runs_journal.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  const mark = events.findIndex((e) => e.type === "run");
+  const first = reduce(state({ status: "stopped_after_specs", chapter: 2 }), events.slice(0, mark));
+  assert.deepEqual([first.docs.map((d) => d.review), first.docs.map((d) => d.check)], [all("reviewed"), all("passed")]);
+  assert.deepEqual([first.rounds.length, first.proofs.map((p) => p.kind)], [1, ["review", "check"]]);
+
+  const view = reduce(state({ chapter: 2 }), events);
+  const index = { ...indexOf(SPECS, view), features: [] };
+  assert.deepEqual(docStatus(view, index).map((r) => [r.state, r.review, r.check]),
+    SPECS.map((file) => [file === "01-prd.md" ? "written" : "existing", "none", "failed"]));
+  assert.deepEqual([view.stopped, view.rounds, view.reviewed, view.proofs.map((p) => p.kind)], [false, [], false, ["check"]]);
+  assert.deepEqual(view.team.map((m) => [m.id, m.active]), [["marcel", true], ["a2", false]]);
 });
 
 const feature = (extra = {}) => ({
