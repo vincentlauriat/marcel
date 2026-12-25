@@ -1,0 +1,62 @@
+name: Signaler un problème / Bug report
+description: Quelque chose ne fonctionne pas comme prévu. English is welcome.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce dépôt est public : retirez les données personnelles, clés et jetons. Le dossier `.marcel/` raconte votre projet : n'envoyez pas son contenu entier.
+        *This repository is public: remove personal data, keys and tokens. The `.marcel/` folder describes your project: do not post it whole.*
+  - type: dropdown
+    id: where
+    attributes:
+      label: Où utilisez-vous Marcel ? / Where do you use Marcel?
+      options:
+        - Claude Code, terminal
+        - Claude Desktop, onglet Code / Code tab
+        - Cowork
+        - claude.ai
+        - iPhone
+        - Autre / Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Marcel / Marcel version
+      description: Affichée par `/plugin`. / Shown by `/plugin`.
+      placeholder: 1.5.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Système / Operating system
+      placeholder: macOS 27, Ubuntu 26.04…
+  - type: dropdown
+    id: step
+    attributes:
+      label: À quel moment ? / When?
+      options:
+        - Installation
+        - Entretien / Interview
+        - Écriture des documents / Writing the documents
+        - Vérification / Check
+        - Salle de contrôle / Control room
+        - Autre / Other
+  - type: textarea
+    id: actual
+    attributes:
+      label: Que se passe-t-il ? / What happens?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qu'attendiez-vous ? / What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour le reproduire, captures / Steps, screenshots

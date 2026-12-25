@@ -5,7 +5,9 @@
   "author": {
     "name": "Vincent Lauriat"
   },
-  "homepage": "https://vincentlauriat.github.io/toolkit/marcel/",
+  "homepage": "https://vincentlauriat.github.io/marcel/",
+  "repository": "https://github.com/vincentlauriat/marcel",
+  "license": "MIT",
   "keywords": [
     "prd",
     "specs",
