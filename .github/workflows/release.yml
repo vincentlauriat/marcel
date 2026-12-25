@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the plugin version
+        run: test "$TAG" = "v$(jq -r .version plugins/marcel/.claude-plugin/plugin.json)"
+      - name: Tests
+        working-directory: plugins/marcel
+        run: |
+          python3 -m unittest discover -s tests
+          node --test
+      - name: The changelog has this version
+        run: |
+          awk -v v="## ${TAG#v} " 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - name: Publish the release
+        run: gh release create "$TAG" --verify-tag --title "Marcel ${TAG#v}" --notes-file notes.md
