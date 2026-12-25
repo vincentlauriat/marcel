@@ -19,13 +19,14 @@ defaults:
 
 jobs:
   # 3.9 is the version Apple ships with the Command Line Tools: the oldest supported.
+  # GitHub no longer builds it for the latest Ubuntu image.
   python:
     name: Python ${{ matrix.python }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, python: '3.9' }
+          - { os: ubuntu-24.04, python: '3.9' }
           - { os: ubuntu-latest, python: '3.14' }
           - { os: macos-latest, python: '3.14' }
     runs-on: ${{ matrix.os }}
