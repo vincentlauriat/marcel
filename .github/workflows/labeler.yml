@@ -1,8 +1,9 @@
 name: Label pull requests
 
-# pull_request_target: the job only reads the list of changed files and never
-# checks out or runs code from the pull request.
-on: pull_request_target
+# Not pull_request_target, which GitHub restricts on public repositories. The token is
+# then read-only for forks and Dependabot, so their pull requests are labelled by hand
+# or by Dependabot itself.
+on: pull_request
 
 permissions:
   contents: read
@@ -10,6 +11,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

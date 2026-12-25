@@ -28,7 +28,8 @@ jobs:
         include:
           - { os: ubuntu-24.04, python: '3.9' }
           - { os: ubuntu-latest, python: '3.14' }
-          - { os: macos-latest, python: '3.14' }
+          # Intel: the Apple silicon runners are often out of capacity, and the job is dropped.
+          - { os: macos-15-intel, python: '3.14' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -36,7 +37,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - run: python3 -m unittest discover -s tests
+      # -v: if a run ever stalls, the log names the test it stopped at.
+      - run: python3 -m unittest discover -s tests -v
 
   page:
     name: Control room page
@@ -61,7 +63,8 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code
       - run: claude plugin validate .
 
-  # The single check that the main branch requires.
+  # The single check that the main branch requires. It asks for successes instead of
+  # looking for failures: a job that never got a runner is reported as neither.
   ci:
     name: CI
     if: always()
@@ -73,5 +76,7 @@ jobs:
         working-directory: .
     steps:
       - env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
-        run: test "$FAILED" = false
+          RESULTS: ${{ needs.python.result }} ${{ needs.page.result }} ${{ needs.plugin.result }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success success"
