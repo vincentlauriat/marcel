@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guide d'utilisation / User guide
+    url: https://vincentlauriat.github.io/marcel/
+    about: Installation, déroulé d'une session et lecture des documents. / Installation, a session step by step, reading the documents.
+  - name: Feuille de route / Roadmap
+    url: https://github.com/vincentlauriat/marcel/blob/main/ROADMAP.md
+    about: Ce qui est prévu. / What is planned.
+  - name: Problème de sécurité / Security problem
+    url: https://github.com/vincentlauriat/marcel/security/advisories/new
+    about: À signaler en privé, pas dans une issue. / Report it privately, not in an issue.

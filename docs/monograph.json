@@ -1,8 +1,8 @@
 {
   "name": "Marcel",
   "no": "06",
-  "repo": "vincentlauriat/toolkit",
-  "url": "https://vincentlauriat.github.io/toolkit/marcel/",
+  "repo": "vincentlauriat/marcel",
+  "url": "https://vincentlauriat.github.io/marcel/",
   "accent": "#2dd4bf",
   "meta": {
     "title": "Marcel — frame an app before coding · Claude Code plugin",
@@ -35,7 +35,7 @@
       }
     },
     {
-      "href": "https://github.com/vincentlauriat/toolkit/tree/main/plugins/marcel",
+      "href": "https://github.com/vincentlauriat/marcel",
       "label": {
         "en": "View on GitHub",
         "fr": "Voir sur GitHub",
@@ -934,7 +934,7 @@
     "actions": [
       {
         "primary": true,
-        "href": "https://github.com/vincentlauriat/toolkit/tree/main/plugins/marcel",
+        "href": "https://github.com/vincentlauriat/marcel",
         "label": {
           "en": "View on GitHub",
           "fr": "Voir sur GitHub",
