@@ -29,7 +29,7 @@ jobs:
           - { os: ubuntu-24.04, python: '3.9' }
           - { os: ubuntu-latest, python: '3.14' }
           # Intel: the Apple silicon runners are often out of capacity, and the job is dropped.
-          - { os: macos-26-intel, python: '3.14' }
+          - { os: macos-15-intel, python: '3.14' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -37,7 +37,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - run: python3 -m unittest discover -s tests
+      # -v: if a run ever stalls, the log names the test it stopped at.
+      - run: python3 -m unittest discover -s tests -v
 
   page:
     name: Control room page
