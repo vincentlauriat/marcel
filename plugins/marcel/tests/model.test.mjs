@@ -275,9 +275,14 @@ test("shortCommand keeps file names of long paths", () => {
 
 test("shortCommand is linear on long runs of slashes", () => {
   for (const input of ["/".repeat(5000), `x${"/".repeat(5000)}`, `${"a/".repeat(5000)}`, `${"/".repeat(5000)} end`, "a".repeat(100000), `${"a ".repeat(50000)}`]) {
-    const start = performance.now();
-    shortCommand(input);
-    assert.ok(performance.now() - start < 50, `${input.length} chars took too long`);
+    // best of five: a busy machine slows one run, a quadratic scan slows them all
+    let best = Infinity;
+    for (let run = 0; run < 5 && best >= 50 && !(run && best > 1000); run += 1) {
+      const start = performance.now();
+      shortCommand(input);
+      best = Math.min(best, performance.now() - start);
+    }
+    assert.ok(best < 50, `${input.length} chars took too long`);
   }
 });
 
