@@ -22,6 +22,8 @@ import marcel_server  # noqa: E402
 PARSERS = {"marcel_journal.py": marcel_journal.build_parser, "marcel_server.py": marcel_server.build_parser}
 SCRIPT_OF = {"journal": "marcel_journal.py", "server": "marcel_server.py"}
 ROOM_TOOL = "mcp__plugin_marcel_room__room"
+# Claude Desktop's own tools: open a page in its browser panel, bring that panel forward
+PANEL_TOOLS = ["mcp__Claude_Browser__preview_start", "mcp__ccd_view__show_pane"]
 # the data keys of each narration (room/model.js; `reason` is only journaled)
 DATA_KEYS = {
     "round": {"n", "title", "summary"}, "coach": {"text"}, "decision": {"question"},
@@ -141,6 +143,19 @@ class SkillWiringTest(unittest.TestCase):
         self.assertEqual([argv[0] for argv in first], ["init", "set", "chapter", "start"])
         self.assertEqual({a.partition("=")[0] for a in first[1] if "=" in a}, {"lang", "mode", "specs_dir"})
 
+    def test_the_page_opens_in_the_desktop_panel_or_else_in_the_browser(self):
+        # the first start opens nothing: the page must not land unseen in a browser behind the Desktop app
+        starts = [argv for _, argv in control_room_commands() if argv[0] == "start"]
+        self.assertEqual(["--open" in argv for argv in starts], [False, True, False])
+        room = section("Control room")
+        show = room[room.index("**Show the page**"):room.index("**Narrate**")]
+        for needle in (*(f"`{tool}`" for tool in PANEL_TOOLS), '{"url": "<url>"}', '{"pane": "preview"}', '"--open"',
+                       "Never both"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, show)
+        only = next(line for line in SKILL.splitlines() if line.startswith("**Only these commands.**"))
+        self.assertIn("*Show the page*", only)
+
     def test_allowed_tools_cover_every_prescribed_command(self):
         rules, commands = allowed_tools(), prescribed_commands()
         self.assertGreaterEqual(len(commands), 16)
@@ -155,11 +170,12 @@ class SkillWiringTest(unittest.TestCase):
         rules = allowed_tools()
         self.assertEqual(rules, [
             ROOM_TOOL,
+            *PANEL_TOOLS,
             f'Bash(python3 "{SKILL_VAR}"/../../runtime/marcel_journal.py *)',
             f'Bash(python3 "{SKILL_VAR}"/../../runtime/marcel_server.py *)',
             f'Bash(python3 -I "{SKILL_VAR}"/check.py *)',
         ])
-        for rule in rules[1:]:
+        for rule in rules[1 + len(PANEL_TOOLS):]:
             self.assertEqual(rule.count("*"), 1, rule)  # only the trailing wildcard
             self.assertTrue(rule.endswith(" *)"), rule)
         for command in ("python3 -c 'import os'", "python3 /tmp/marcel_journal.py init",

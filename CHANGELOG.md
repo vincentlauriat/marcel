@@ -2,6 +2,10 @@
 
 Versions of the plugin, newest first. Pull request numbers up to 1.5.0 refer to `vincentlauriat/toolkit`, where Marcel lived until then.
 
+## 1.6.1 — unreleased
+
+- In Claude Desktop, the control room opens in the app's browser panel, beside the conversation, instead of a browser window that could stay hidden behind the app. In the terminal, it still opens in the default browser.
+
 ## 1.6.0 — 2026-12-26
 
 - The book: the control room shows the specs as a book, with contents, a reader, diagrams, and the thread of one feature across the documents.
