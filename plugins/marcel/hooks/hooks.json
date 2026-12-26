@@ -16,7 +16,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Write|Edit|MultiEdit|mcp__plugin_marcel_room__room",
+        "matcher": "Bash|Write|Edit|MultiEdit|SubagentHandback|mcp__plugin_marcel_room__room",
         "hooks": [
           { "type": "command", "command": "if [ -f \"${CLAUDE_PROJECT_DIR:-$PWD}/.marcel/state.json\" ]; then python3 \"${CLAUDE_PLUGIN_ROOT}/runtime/marcel_hook.py\" 2>/dev/null; else cat >/dev/null; fi; exit 0", "timeout": 5 }
         ]

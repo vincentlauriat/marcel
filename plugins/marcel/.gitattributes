@@ -1,0 +1,2 @@
+# vendored libraries: the recorded SHA-256 must hold in every checkout
+room/*.min.js -text -whitespace

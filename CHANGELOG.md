@@ -2,6 +2,14 @@
 
 Versions of the plugin, newest first. Pull request numbers up to 1.5.0 refer to `vincentlauriat/toolkit`, where Marcel lived until then.
 
+## 1.6.0 — 2026-12-26
+
+- The book: the control room shows the specs as a book, with contents, a reader, diagrams, and the thread of one feature across the documents.
+- The review: a second, read-only agent reads the documents before the end; blocking findings are fixed, the others are listed.
+- Three marks per document, written, reviewed and checked, which show when a document changed since.
+- Thread ids (`F1`, `F2`…) link a feature across the documents; the checker verifies them, and specs without ids stay valid. A task named in the traceability table but absent from the plan is now reported, in older specs too.
+- The document templates are copied into `.marcel/`, so that reading them asks for no approval.
+
 ## 1.5.0 — 2026-12-22
 
 - A live control room: a local web page, opened at the first interview question, that follows the interview, the documents, the agents and the checks.

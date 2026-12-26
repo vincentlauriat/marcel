@@ -1,0 +1,20 @@
+{"seq": 1, "ts": "2026-12-22T10:00:00.000Z", "kind": "narration", "type": "round", "chapter": 1, "data": {"n": 1, "title": "Idea", "summary": ["A shared list"]}}
+{"seq": 2, "ts": "2026-12-22T10:01:00.000Z", "kind": "narration", "type": "chapter", "chapter": 2, "data": {"n": 2}}
+{"seq": 3, "ts": "2026-12-22T10:02:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/00-overview.md", "tool": "Write", "agent_id": null}}
+{"seq": 4, "ts": "2026-12-22T10:03:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/01-prd.md", "tool": "Write", "agent_id": null}}
+{"seq": 5, "ts": "2026-12-22T10:04:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/02-trd.md", "tool": "Write", "agent_id": null}}
+{"seq": 6, "ts": "2026-12-22T10:05:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/03-user-flows.md", "tool": "Write", "agent_id": null}}
+{"seq": 7, "ts": "2026-12-22T10:06:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/04-design-brief.md", "tool": "Write", "agent_id": null}}
+{"seq": 8, "ts": "2026-12-22T10:07:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/05-data-model.md", "tool": "Write", "agent_id": null}}
+{"seq": 9, "ts": "2026-12-22T10:08:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/06-implementation-plan.md", "tool": "Write", "agent_id": null}}
+{"seq": 10, "ts": "2026-12-22T10:09:00.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I skills/marcel/check.py docs/specs", "exit_code": 0, "ok": true, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 0}}}
+{"seq": 11, "ts": "2026-12-22T10:10:00.000Z", "kind": "fact", "type": "agent_start", "chapter": 2, "data": {"agent_id": "a1", "agent_type": "marcel:spec-reviewer"}}
+{"seq": 12, "ts": "2026-12-22T10:11:00.000Z", "kind": "fact", "type": "review", "chapter": 2, "data": {"agent_id": "a1", "agent_type": "marcel:spec-reviewer", "blocking": 0, "minor": 1, "ok": true}}
+{"seq": 13, "ts": "2026-12-22T10:12:00.000Z", "kind": "fact", "type": "agent_stop", "chapter": 2, "data": {"agent_id": "a1", "agent_type": "marcel:spec-reviewer"}}
+{"seq": 14, "ts": "2026-12-22T10:13:00.000Z", "kind": "narration", "type": "stop", "chapter": 2, "data": {"reason": "after_specs"}}
+{"seq": 15, "ts": "2026-12-22T10:14:00.000Z", "kind": "narration", "type": "run", "chapter": 2, "data": {"mode": "update"}}
+{"seq": 16, "ts": "2026-12-22T10:15:00.000Z", "kind": "narration", "type": "chapter", "chapter": 2, "data": {"n": 2}}
+{"seq": 17, "ts": "2026-12-22T10:16:00.000Z", "kind": "fact", "type": "file_write", "chapter": 2, "data": {"path": "docs/specs/01-prd.md", "tool": "Edit", "agent_id": null}}
+{"seq": 18, "ts": "2026-12-22T10:17:00.000Z", "kind": "fact", "type": "command", "chapter": 2, "data": {"command": "python3 -I skills/marcel/check.py docs/specs", "exit_code": 0, "ok": false, "tag": "check", "agent_id": null, "counts": {"passed": 0, "failed": 1}}}
+{"seq": 19, "ts": "2026-12-22T10:18:00.000Z", "kind": "fact", "type": "agent_start", "chapter": 2, "data": {"agent_id": "a2", "agent_type": "marcel:spec-reviewer"}}
+{"seq": 20, "ts": "2026-12-22T10:19:00.000Z", "kind": "fact", "type": "agent_stop", "chapter": 2, "data": {"agent_id": "a2", "agent_type": "marcel:spec-reviewer"}}

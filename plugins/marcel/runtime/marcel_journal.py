@@ -21,6 +21,7 @@ JOURNAL = "journal.jsonl"
 STATE = "state.json"
 LOCK = "journal.lock"
 KINDS = ("fact", "narration")
+TEMPLATES = Path(__file__).resolve().parents[1] / "skills" / "marcel" / "templates.md"
 
 
 def _now(timespec: str = "seconds") -> str:
@@ -57,15 +58,31 @@ def _require_state(project: Path) -> dict:
     return state
 
 
-def _write_state(project: Path, state: dict) -> None:
-    fd, tmp = tempfile.mkstemp(dir=project / MARCEL_DIR, prefix=STATE, suffix=".tmp")
+def _replace(path: Path, content: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(state, fh)
-        os.replace(tmp, project / MARCEL_DIR / STATE)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+        os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def _write_state(project: Path, state: dict) -> None:
+    _replace(project / MARCEL_DIR / STATE, json.dumps(state).encode("utf-8"))
+
+
+def _copy_templates(run_dir: Path) -> None:
+    """Put the templates in the project: Claude Code asks the user before reading the plugin's folder."""
+    copy = run_dir / TEMPLATES.name
+    try:
+        _replace(copy, TEMPLATES.read_bytes())
+    except OSError:  # no copy rather than an older one: Marcel then reads the plugin's own file
+        try:
+            copy.unlink()
+        except OSError:
+            pass
 
 
 def _ignore_marcel_dir(project: Path) -> None:
@@ -106,6 +123,9 @@ def _backup_run(run_dir: Path) -> None:
 def init_run(project: Path, lang: str, mode: str, specs_dir: str = "docs/specs") -> dict:
     """Start a run or resume the existing one, whatever its status. Never empties a journal.
 
+    Reactivating a stopped run opens a new one in the same journal: a `run` narration marks where it
+    starts, so that nothing proven before it counts for it.
+
     The run is unbound afterwards: the hook binds it to the session of the next event, which is
     this very `init` command, so that other sessions in the same folder are never journaled.
     """
@@ -115,8 +135,11 @@ def init_run(project: Path, lang: str, mode: str, specs_dir: str = "docs/specs")
     with _locked(project):
         _ignore_run_dir(run_dir)
         _ignore_marcel_dir(project)
+        _copy_templates(run_dir)
         state = load_state(project)
         if state:
+            if state.get("status") != "active":  # first, so that no run is active without its mark
+                _write_entry(project, "narration", "run", {"mode": mode})
             state = {**state, "status": "active", "session_id": None}
             _write_state(project, state)
             return state
@@ -187,13 +210,9 @@ def _last_seq(journal) -> int:
     return 0
 
 
-def append(project: Path, kind: str, type: str, data: dict) -> dict:
-    if kind not in KINDS:
-        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
-    project = Path(project)
-    _require_state(project)
-    journal = project / MARCEL_DIR / JOURNAL
-    with _locked(project), journal.open("a+b", buffering=0) as fh:
+def _write_entry(project: Path, kind: str, type: str, data: dict) -> dict:
+    """Append one line to the journal; the caller holds the lock."""
+    with (project / MARCEL_DIR / JOURNAL).open("a+b", buffering=0) as fh:
         entry = {
             "seq": _last_seq(fh) + 1,
             "ts": _now("milliseconds"), "kind": kind, "type": type,
@@ -207,6 +226,33 @@ def append(project: Path, kind: str, type: str, data: dict) -> dict:
                 line = b"\n" + line
         fh.write(line)
     return entry
+
+
+def append(project: Path, kind: str, type: str, data: dict) -> dict:
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+    project = Path(project)
+    _require_state(project)
+    with _locked(project):
+        return _write_entry(project, kind, type, data)
+
+
+def append_once(project: Path, kind: str, type: str, data: dict, key: str) -> dict | None:
+    """Like `append`, unless an entry of this kind and type already has the same `data[key]`.
+
+    Looked up and written under one lock: concurrent hooks cannot both record it. None if skipped.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
+    project = Path(project)
+    _require_state(project)
+    with _locked(project):
+        for entry in read(project):
+            known = entry.get("data")
+            if ((entry.get("kind"), entry.get("type")) == (kind, type)
+                    and isinstance(known, dict) and known.get(key) == data[key]):
+                return None
+        return _write_entry(project, kind, type, data)
 
 
 _HIDDEN = "•••"

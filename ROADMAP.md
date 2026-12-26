@@ -1,6 +1,6 @@
 # Feuille de route de Marcel
 
-Mise à jour du 25 décembre 2026.
+Mise à jour du 26 décembre 2026.
 
 Marcel accompagne une personne qui n'a encore aucun outil de développement avec des agents : de l'idée d'application jusqu'à l'application en ligne. Chaque étape lui montre ce qui se passe et lui apprend une notion.
 
@@ -10,7 +10,7 @@ Le travail est suivi dans les [issues](https://github.com/vincentlauriat/marcel/
 | --- | --- | --- | --- |
 | Entretien et documents | Une idée devient sept documents cohérents | | Publié |
 | Salle de contrôle | Suivre tout le déroulé dans le navigateur | | Publié (1.5.0) |
-| Livre des spécifications | Lire les documents comme un livre, relus par un second agent | P0 | Écrit, à essayer dans l'application Desktop |
+| Livre des spécifications | Lire les documents comme un livre, relus par un second agent | | Publié (1.6.0) |
 | Fiabilité | Une salle de contrôle juste dans toutes les situations | P1 | À faire |
 | Équipe et construction | Une petite équipe d'agents construit l'application | P1 | À faire |
 | Mise en ligne | L'application tourne en ligne | P1 | À faire |
@@ -18,8 +18,8 @@ Le travail est suivi dans les [issues](https://github.com/vincentlauriat/marcel/
 
 ## Livre des spécifications
 
-- [ ] Essayer une session complète dans Claude Desktop ([#2](https://github.com/vincentlauriat/marcel/issues/2)).
-- [ ] Publier la version 1.6.0 ([#1](https://github.com/vincentlauriat/marcel/issues/1)).
+- [x] Essayer une session complète dans Claude Desktop ([#2](https://github.com/vincentlauriat/marcel/issues/2)).
+- [x] Publier la version 1.6.0 ([#1](https://github.com/vincentlauriat/marcel/issues/1)).
 
 ## Fiabilité
 
@@ -30,6 +30,8 @@ Le travail est suivi dans les [issues](https://github.com/vincentlauriat/marcel/
 - [ ] Reconnecter un onglet ouvert avant une mise à jour ([#7](https://github.com/vincentlauriat/marcel/issues/7)).
 - [ ] Ne plus signaler comme modifié un texte identique ([#8](https://github.com/vincentlauriat/marcel/issues/8)).
 - [ ] Faire relire les textes portugais et chinois ([#9](https://github.com/vincentlauriat/marcel/issues/9)).
+- [ ] Suivre les consignes quand l'application Desktop n'a pas `Glob` ([#16](https://github.com/vincentlauriat/marcel/issues/16)).
+- [ ] Finir sur un bilan clair après des corrections ([#17](https://github.com/vincentlauriat/marcel/issues/17)).
 
 ## Équipe et construction
 

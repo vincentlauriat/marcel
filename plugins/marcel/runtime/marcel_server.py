@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hmac
 import http.client
+import importlib.util
 import json
 import os
 import secrets
@@ -22,10 +24,16 @@ import marcel_journal as mj
 
 HOST = "127.0.0.1"
 ROOM = Path(__file__).resolve().parents[1] / "room"
+CHECKER = ROOM.parent / "skills" / "marcel" / "check.py"
+MANIFEST = ROOM.parent / ".claude-plugin" / "plugin.json"
 SPEC_NAMES = frozenset({
     "00-overview.md", "01-prd.md", "02-trd.md", "03-user-flows.md",
     "04-design-brief.md", "05-data-model.md", "06-implementation-plan.md",
 })
+# The page shows documents and diagrams whose text is not trusted: nothing from another origin.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src data:; font-src 'self' data:; connect-src 'self'; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 CONTENT_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
 COOKIE = "marcel_key"  # suffixed with the port: cookies are not scoped by port
 KEY_ENV = "MARCEL_KEY"
@@ -44,6 +52,57 @@ def _allowed_file(directory: Path, name: str, allowed) -> Path | None:
     root = directory.resolve()
     path = (root / name).resolve()
     return path if path.parent == root and path.is_file() else None
+
+
+def _specs_dir(project: Path) -> Path | None:
+    """The run's specs folder, only if it is inside the project (symlinks resolved)."""
+    specs_dir = (mj.load_state(project) or {}).get("specs_dir")
+    if not isinstance(specs_dir, str):
+        return None
+    project = project.resolve()
+    directory = (project / specs_dir).resolve()
+    return directory if directory == project or project in directory.parents else None
+
+
+@functools.lru_cache(maxsize=None)  # loaded once; a failure is not cached
+def _checker():
+    """The plugin's check.py as a module, loaded on first use and without writing bytecode."""
+    spec = importlib.util.spec_from_file_location("marcel_check", CHECKER)
+    module = importlib.util.module_from_spec(spec)
+    previous, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
+
+
+def _mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _book(project: Path) -> dict:
+    """What check.thread_index says of the specs folder, with the time each file last changed;
+    the empty shape when it cannot."""
+    empty = {"docs": [], "features": []}
+    try:
+        directory = _specs_dir(project)
+        if directory is None:
+            return empty
+        # thread_index opens the documents itself: none may be one that /specs/ would refuse
+        if any((directory / name).exists() and _allowed_file(directory, name, SPEC_NAMES) is None
+               for name in SPEC_NAMES):
+            return empty
+        index = _checker().thread_index(directory)
+        for doc in index["docs"]:
+            doc["mtime"] = _mtime(directory / doc["file"]) if doc["exists"] else None
+        return index
+    except Exception as error:
+        _report(error)
+        return empty
 
 
 class Server(ThreadingHTTPServer):
@@ -81,6 +140,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # request lines carry the session key: never log them
 
+    def end_headers(self):
+        # here, so that the error pages of http.server carry it too
+        self.send_header("Content-Security-Policy", CSP)
+        super().end_headers()
+
     def do_GET(self):
         self.server.touch()
         raw_path, _, query = self.path.partition("?")
@@ -113,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, b"ok", "text/plain")
         elif path == "/api/snapshot":
             self._send_snapshot()
+        elif path == "/api/book":
+            self._send(200, json.dumps(_book(self.server.project)).encode(), "application/json")
         elif path == "/api/stream":
             self._stream(query)
         else:
@@ -158,15 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, path.read_bytes(), content_type)
 
     def _send_spec(self, name: str):
-        state = mj.load_state(self.server.project) or {}
-        specs_dir = state.get("specs_dir")
-        path = None
-        if isinstance(specs_dir, str):
-            project = self.server.project.resolve()
-            directory = (project / specs_dir).resolve()
-            if directory == project or project in directory.parents:
-                path = _allowed_file(directory, name, SPEC_NAMES)
-        self._send_file(path, "text/markdown")
+        directory = _specs_dir(self.server.project)
+        self._send_file(directory and _allowed_file(directory, name, SPEC_NAMES), "text/markdown")
 
     def _send_snapshot(self):
         state = mj.load_state(self.server.project)
@@ -259,6 +318,15 @@ def _running(project: Path) -> dict | None:
     return server if ours else None
 
 
+def _served_code() -> dict:
+    """What identifies the code a server runs, stored with it; an unreadable version is None."""
+    try:
+        version = json.loads(MANIFEST.read_bytes())["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        version = None
+    return {"version": version if isinstance(version, str) else None, "room": str(ROOM)}
+
+
 def _public(server: dict) -> dict:
     return {name: server[name] for name in ("url", "pid", "port")}
 
@@ -278,7 +346,7 @@ def _spawn(project: Path) -> dict:
             env={**os.environ, KEY_ENV: key},  # not in argv, where `ps` would show it
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
     server = {"port": port, "key": key, "pid": child.pid,
-              "url": f"http://{HOST}:{port}/?key={key}"}
+              "url": f"http://{HOST}:{port}/?key={key}", **_served_code()}
     try:
         deadline = time.monotonic() + START_TIMEOUT
         # probing with the key proves that the answer comes from this child
@@ -308,7 +376,12 @@ def _open_url(url: str) -> None:
 def start(project: Path, open_page: bool) -> dict:
     if mj.load_state(project) is None:
         raise RuntimeError(f"no readable Marcel run in {project}")
-    server = _running(project) or _spawn(project)
+    server = _running(project)
+    # after an upgrade, the old server lacks the new routes and its folder may be deleted
+    if server and not _served_code().items() <= server.items():
+        stop(project)
+        server = None
+    server = server or _spawn(project)
     if open_page:
         _open_url(server["url"])
     return _public(server)

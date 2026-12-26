@@ -2,7 +2,8 @@
 // Truth rule on screen: facts (agents, documents, proofs) are factual marks; narrations
 // (round summaries, coach line, decision) are drawn in Marcel's voice and never as a proof.
 // Journal data only ever reaches the DOM through textContent.
-import { mergeSnapshot, reduce, UNLOCKED_MAX } from "./model.js";
+import { mountBook, updateBook } from "./book.js";
+import { isSelfTest, mergeSnapshot, reduce, UNLOCKED_MAX } from "./model.js";
 import { STRINGS, resolveLang, t } from "./i18n.js";
 import { oneLine, shortCommand } from "./format.js";
 
@@ -19,6 +20,7 @@ let lang = "en";
 let selected = null; // chapter picked on the rail; null follows the live chapter
 let source = null;
 let refetchTimer = null;
+let restarts = 0; // times the journal was started over under this page
 let dropped = false; // the stream was lost: state may have changed meanwhile
 const rendered = new Map(); // region -> key of its last render
 const seenItems = new Map(); // region -> item keys already shown (new ones fade in)
@@ -70,7 +72,8 @@ function keepFocus(container, rebuild) {
   const active = document.activeElement;
   const focusKey = container.contains(active) ? active?.dataset?.focusKey : null;
   rebuild();
-  if (focusKey) container.querySelector(`[data-focus-key="${focusKey}"]`)?.focus();
+  // compared, not selected: a key may hold a feature name, quotes included
+  if (focusKey) [...container.querySelectorAll("[data-focus-key]")].find((node) => node.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
 }
 
 const avatarColor = (role) => {
@@ -185,27 +188,21 @@ function stageHeader(n) {
     legend());
 }
 
-const isSelfTest = (p) => p.kind === "check" && /--self-test\b/.test(p.label ?? "");
+const kindOf = (p) => (p.kind === "check" && isSelfTest(p.label) ? "self-test" : p.kind);
 
-/** The latest run of the checker on the documents (its self-test proves the checker, not the specs). */
-function latestCheck() {
-  return view.proofs.find((p) => p.kind === "check" && !isSelfTest(p)) ?? null;
-}
+/** The latest proof of a kind. "check" is the checker run on the documents: its self-test proves the checker. */
+const latest = (kind) => view.proofs.find((p) => kindOf(p) === kind) ?? null;
 
-/** What the last check says about the documents as they are now. */
-function checkWording(check) {
-  if (!check) return "stopped.unverified";
-  // a check run before the last write did not see the current text
-  if (view.specsWrittenSeq !== null && check.seq < view.specsWrittenSeq) return "stopped.stale";
-  return check.ok ? "stopped.verified" : "stopped.failed";
-}
+// what the last check says about the documents as they are now (proofStanding in model.js)
+const CHECK_WORDING = {
+  none: "stopped.unverified", changed: "stopped.stale", passed: "stopped.verified", failed: "stopped.failed",
+};
 
-function stoppedPanel(specsDir) {
-  const written = view.docs.filter((d) => d.state === "written").length;
-  const check = latestCheck();
+function stoppedPanel(specsDir, documents, standing) {
+  const written = documents.filter((d) => d.state === "written" || d.state === "existing").length;
   const early = view.stoppedEarly;
   // with nothing written, there is nothing a check could say
-  const wording = early && !written ? null : tr(checkWording(check));
+  const wording = early && !written ? null : tr(CHECK_WORDING[standing.check]);
   return h("div", { class: "stopped", role: "note" },
     h("span", { class: "stopped-icon", "aria-hidden": "true" }, h("i"), h("i")),
     h("div", {},
@@ -235,15 +232,14 @@ function interview(mark) {
     })));
 }
 
+const VERDICTS = { test: "test", review: "review", check: "check", "self-test": "selftest" };
+
 function proofCard(p, { compact = false } = {}) {
-  const selfTest = isSelfTest(p);
-  const verdict = p.kind === "test"
-    ? tr(p.ok ? "proof.test.ok" : "proof.test.ko")
-    : selfTest
-      ? tr(p.ok ? "proof.selftest.ok" : "proof.selftest.ko")
-      : tr(p.ok ? "proof.check.ok" : "proof.check.ko");
+  const verdict = tr(`proof.${VERDICTS[kindOf(p)]}.${p.ok ? "ok" : "ko"}`);
   let detail = null;
-  if (p.kind === "test" && p.counts) {
+  if (p.kind === "review") {
+    detail = tr("proof.review.counts", { blocking: p.blocking, minor: p.minor });
+  } else if (p.kind === "test" && p.counts) {
     detail = tr("proof.tests", { passed: p.counts.passed, total: p.counts.passed + p.counts.failed });
   } else if (!p.ok && p.kind === "check") {
     const failed = p.counts?.failed;
@@ -262,9 +258,10 @@ function proofCard(p, { compact = false } = {}) {
         time ? h("time", { datetime: time.iso }, time.text) : null)));
 }
 
-function book(mark) {
+/** The list of documents to come, before there is one to read. */
+function pendingBook(mark, standing) {
   const written = view.docs.filter((d) => d.state === "written").length;
-  const check = latestCheck();
+  const check = latest("check");
   return h("div", { class: "book" },
     h("div", { class: "block" },
       h("div", { class: "block-head row" }, h("h3", {}, tr("book.title")),
@@ -280,7 +277,8 @@ function book(mark) {
         `${doc.file}:${doc.state}`)))),
     h("div", { class: "block check" },
       h("div", { class: "block-head" }, h("h3", {}, tr("check.title"))),
-      check ? mark(proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none"))));
+      check ? mark(proofCard(check, { compact: true }), `check:${check.seq}`) : h("p", { class: "quiet" }, tr("check.none")),
+      standing.check === "changed" ? h("p", { class: "quiet" }, tr("stopped.stale")) : null));
 }
 
 function upcoming() {
@@ -291,14 +289,21 @@ function renderStage() {
   const n = selected ?? view.chapter;
   const live = n === view.chapter;
   const specsDir = snapshotState?.specs_dir || "docs/specs";
-  const slice = [lang, n, view.chapter, view.stopped, view.stoppedEarly, view.rounds, view.docs, latestCheck(), live,
-    specsDir];
+  const check = latest("check");
+  // the book has its own place beside #stage-body: it is never rebuilt with the rest
+  const { rows, standing, open } = updateBook({
+    view, check, review: latest("review"),
+    run: [snapshotState?.started_at, specsDir, restarts].join(" "),
+    wanted: n === 2,
+  });
+  $("shell").classList.toggle("is-reading", open);
+  const slice = [lang, n, view.stopped, view.stoppedEarly, view.rounds, view.docs, rows, standing, check, live, specsDir, open];
   region("stage", slice, (mark) => {
     const parts = [stageHeader(n)];
-    if (view.stopped && live) parts.push(stoppedPanel(specsDir));
+    if (view.stopped && live) parts.push(stoppedPanel(specsDir, rows, standing));
     if (n === 1) parts.push(interview(mark));
-    else if (n === 2) parts.push(book(mark));
-    else parts.push(upcoming());
+    else if (n > UNLOCKED_MAX) parts.push(upcoming());
+    else if (!open) parts.push(pendingBook(mark, standing));
     $("stage-body").replaceChildren(...parts);
   });
 }
@@ -311,7 +316,6 @@ function renderProofs() {
       return;
     }
     // proofs are newest first: a failure is fixed when a later proof of the same kind passed
-    const kindOf = (p) => (isSelfTest(p) ? "self-test" : p.kind);
     const fixed = view.proofs.some((p, i) => !p.ok && view.proofs.slice(0, i).some((q) => q.ok && kindOf(q) === kindOf(p)));
     const cards = view.proofs.map((p) => mark(proofCard(p), `proof:${p.seq}`));
     if (fixed) cards.push(h("p", { class: "quiet foot" }, tr("proofs.fixed")));
@@ -381,10 +385,11 @@ async function fetchSnapshot() {
   events.clear();
   for (const entry of merged.events) events.set(entry.seq, entry);
   lastSeq = merged.lastSeq;
+  if (merged.restarted) restarts += 1;
   return merged.restarted;
 }
 
-// the stream carries journal entries only: a chapter change or a stop also changes state.json
+// the stream carries journal entries only: a new run, a chapter change or a stop also changes state.json
 function scheduleRefetch(delay = REFETCH_MS) {
   clearTimeout(refetchTimer);
   refetchTimer = setTimeout(async () => {
@@ -417,8 +422,8 @@ function openStream() {
     const wasStopped = view?.stopped;
     if (!add(entry)) return;
     render();
-    // a resumed run sets its status back without a journal entry of its own
-    if (entry.kind === "narration" && (entry.type === "chapter" || entry.type === "stop" || wasStopped)) {
+    // a run may also have been resumed without a journal entry of its own
+    if (entry.kind === "narration" && (["run", "chapter", "stop"].includes(entry.type) || wasStopped)) {
       scheduleRefetch();
     }
   };
@@ -428,6 +433,14 @@ function openStream() {
     // the browser retries by itself, unless the stream was refused
     if (source.readyState === EventSource.CLOSED) setTimeout(openStream, RETRY_MS);
   };
+}
+
+// The coach bar stays at the bottom of the window: the page keeps that much room free under its content.
+function keepClearOfBar() {
+  const bar = $("coach");
+  const measure = () => document.documentElement.style.setProperty("--bar-height", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+  new ResizeObserver(measure).observe(bar);
+  measure();
 }
 
 async function boot() {
@@ -454,4 +467,6 @@ function forgetKey() {
   history.replaceState(history.state, "", url.pathname + url.search + url.hash);
 }
 
+mountBook($("book"), { h, tr, region, keepFocus, proofCard, onChange: () => view && render() });
+keepClearOfBar();
 boot();
