@@ -1,6 +1,6 @@
 # Marcel
 
-**Frame an app before you code it.** A Claude Code plugin that interviews you about an app idea, writes the specs, and shows the whole run live in your browser.
+**Frame an app before you code it.** A Claude Code plugin that interviews you about an app idea, writes the specs, and shows the whole run live on a local page.
 
 [![CI](https://github.com/vincentlauriat/marcel/actions/workflows/ci.yml/badge.svg)](https://github.com/vincentlauriat/marcel/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/vincentlauriat/marcel)](https://github.com/vincentlauriat/marcel/releases)
@@ -48,6 +48,7 @@ No terminal? Marcel can also be installed from Cowork in Claude Desktop, then us
 
 From the first interview question, Marcel opens a local web page that follows the run live: interview rounds, documents as they are written, agents at work, commands, and the results of the checker and of the review. It speaks the same four languages as Marcel. The chapters after the specs are shown as upcoming: Marcel still stops after the specs.
 
+- **Where it opens**: in Claude Desktop, in the app's browser panel, beside the conversation; in the terminal, or if the panel is not available, in your default browser. Marcel says where to look and gives the address.
 - **The book**: once there is a document to read, the second chapter shows the specs as a book: contents, a reader that follows the document Marcel is writing until you start reading, and the thread of one feature (user stories, screens, data, tasks, code, proof). Code and proof belong to the build, which Marcel does not do yet: for a feature already shipped, the thread only quotes the path the plan gives, *according to the plan*. Specs without ids get a thread too, without its user stories.
 - **Three marks per document**: written (*to come*, *being written*, *written*, or *already there* for a file the run did not write), review (*not reviewed*, *reviewed*, *changed since review*) and check (*not checked*, *checked*, *check failed*, *changed since check*). *Reviewed* means the reviewer has seen the current text, not that it approved it: the number of its findings is in the proofs. The checker judges the seven files as a set. A review or a check covers only the text it saw: a document written since by the run, or whose file has a later modification time (an edit by hand, or after the run ended), shows as *changed since…*, and the check and review cards say it too. The page looks at the files after each recorded write, review or check, and when it gets the focus back.
 - **Fact or narration**: agents, commands, written files, the checker's results and the review's verdict are recorded by the plugin's hooks, while what Marcel tells you is shown as narration, visibly apart.

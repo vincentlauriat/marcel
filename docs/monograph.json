@@ -399,9 +399,9 @@
         "zh": "控制室"
       },
       "p": {
-        "en": "A local page that shows the run live, from the first question.",
-        "fr": "Une page locale qui montre la séance en direct, dès la première question.",
-        "zh": "一個本機頁面，從第一個問題起即時呈現整個過程。"
+        "en": "A local page that shows the run live, from the first question: beside the conversation in Claude Desktop, in your browser from the terminal.",
+        "fr": "Une page locale qui montre la séance en direct, dès la première question : à côté de la conversation dans Claude Desktop, dans votre navigateur depuis le terminal.",
+        "zh": "一個本機頁面，從第一個問題起即時呈現整個過程：在 Claude Desktop 中顯示於對話旁，在終端機中則於瀏覽器開啟。"
       },
       "blocks": [
         {

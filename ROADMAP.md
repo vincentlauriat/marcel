@@ -30,6 +30,7 @@ Le travail est suivi dans les [issues](https://github.com/vincentlauriat/marcel/
 - [ ] Reconnecter un onglet ouvert avant une mise à jour ([#7](https://github.com/vincentlauriat/marcel/issues/7)).
 - [ ] Ne plus signaler comme modifié un texte identique ([#8](https://github.com/vincentlauriat/marcel/issues/8)).
 - [ ] Faire relire les textes portugais et chinois ([#9](https://github.com/vincentlauriat/marcel/issues/9)).
+- [ ] Afficher la salle de contrôle dans l'application Desktop ([#18](https://github.com/vincentlauriat/marcel/issues/18)).
 - [ ] Suivre les consignes quand l'application Desktop n'a pas `Glob` ([#16](https://github.com/vincentlauriat/marcel/issues/16)).
 - [ ] Finir sur un bilan clair après des corrections ([#17](https://github.com/vincentlauriat/marcel/issues/17)).
 

@@ -3,6 +3,8 @@ name: marcel
 description: Use when the user wants to frame, specify or kick off an app or product — a new idea, an existing codebase to document, or existing specs to update. Asks for a PRD, TRD, user flows, UI/UX design brief, data model or implementation plan, says "cadrer une app", "cahier des charges", "specs", "mettre à jour les specs", "frame an app", "write the requirements", "estruturar um app", "estruturar uma aplicação", "especificações", "documento de requisitos", "/marcel", "Marcel", or starts an empty project with only an idea.
 allowed-tools:
   - 'mcp__plugin_marcel_room__room'
+  - 'mcp__Claude_Browser__preview_start'
+  - 'mcp__ccd_view__show_pane'
   - 'Bash(python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_journal.py *)'
   - 'Bash(python3 "${CLAUDE_SKILL_DIR}"/../../runtime/marcel_server.py *)'
   - 'Bash(python3 -I "${CLAUDE_SKILL_DIR}"/check.py *)'
@@ -95,7 +97,7 @@ A local web page that shows the run as it happens. You only *narrate* what you t
 
 **When Python is known to be missing**, do not run the Bash commands either: on a Mac without the Command Line Tools, `python3` opens an installer dialog. It is known when Claude Code reports that the plugin's `room` server failed to start, when an earlier call said that `python3` was not found, or when the user says so. Skip the control room as said above; *Verification* says how the run ends without the checker.
 
-**Only these commands.** From Step 0 to the closing report, the only commands are `room` calls (or their Bash form when the tool is absent), with one exception: launching the `marcel:spec-reviewer` agent (*Review*), besides the exploration subagent. Look at files and code only with `Read`, `Glob` and `Grep`, never `ls`, `find`, `cat`, `git` or any other shell command; write and fix the documents only with `Write` and `Edit`, never with the shell or a script; no probes and no ad-hoc scripts, even to compute something. Each shell command makes Claude Code ask the user for permission. Put the same instruction in the brief of any exploration subagent.
+**Only these commands.** From Step 0 to the closing report, the only commands are `room` calls (or their Bash form when the tool is absent), with one exception: launching the `marcel:spec-reviewer` agent (*Review*), besides the exploration subagent (the two Claude Desktop tools of *Show the page* are not commands). Look at files and code only with `Read`, `Glob` and `Grep`, never `ls`, `find`, `cat`, `git` or any other shell command; write and fix the documents only with `Write` and `Edit`, never with the shell or a script; no probes and no ad-hoc scripts, even to compute something. Each shell command makes Claude Code ask the user for permission. Put the same instruction in the brief of any exploration subagent.
 
 **Asking once.** Claude Code may ask the user once to allow the `room` tool. Just before the first `room` call of the run (before `init`), tell them once, in one plain sentence in their language: « Claude Code peut vous demander une fois d’autoriser Marcel à mettre à jour sa salle de contrôle : choisissez l’option qui dit de ne plus demander, et il ne demandera plus dans ce projet. » Never repeat it; skip it when you use the Bash commands.
 
@@ -105,12 +107,22 @@ A local web page that shows the run as it happens. You only *narrate* what you t
 {"action": "journal", "args": ["init", "--project", "<project>", "--lang", "fr", "--mode", "new"]}
 {"action": "journal", "args": ["set", "lang=fr", "mode=new", "specs_dir=docs/specs", "--project", "<project>"]}
 {"action": "journal", "args": ["chapter", "1", "--project", "<project>"]}
-{"action": "server", "args": ["start", "--project", "<project>", "--open"]}
+{"action": "server", "args": ["start", "--project", "<project>"]}
 ```
 
 - `lang` is exactly `fr`, `en`, `pt-BR` or `pt-PT`, from the conversation language; any other language → `en`. `mode` is `new`, `existing`, `evolution` or `update`. `specs_dir` is the output folder (`.` when the documents are at the project root). The chapter is `1` for `new`, `2` for the other modes.
 - A run may already be there: `init` then reactivates it (after a stopped run, the page starts afresh) but keeps its old settings, which is why `set` and `chapter` always follow; `start` reuses or restarts the server.
-- Tell the user in one line, in their language, that a page opened to show what happens, and give the `url` that `start` prints in case it did not. Never show the key anywhere else.
+
+**Show the page**, right after these four calls. `<url>` is the `url` that `start` printed, copied whole. The page must be where the user is looking:
+
+- **In Claude Desktop**, when a tool named exactly `mcp__Claude_Browser__preview_start` is listed (load it with ToolSearch if it is deferred): call it with `{"url": "<url>"}`, so that the page opens in the app's browser panel, beside the conversation. Then, if `mcp__ccd_view__show_pane` is listed, call it with `{"pane": "preview"}` to bring that panel forward. Use these two tools for nothing else, and never to read or click the page.
+- **Everywhere else** (terminal, no such tool), or when the panel call fails or is refused, open the page in the user's browser with this call:
+
+```json
+{"action": "server", "args": ["start", "--project", "<project>", "--open"]}
+```
+
+Never both: one page is enough. Then tell the user in one line, in their language, where to look (« La salle de contrôle est ouverte à côté de notre conversation. Si vous ne la voyez pas : Cmd+Maj+B », Ctrl+Shift+B on Windows; or « … est ouverte dans votre navigateur, peut-être derrière cette fenêtre »), and give the `url` in case it is not there. Never show the key anywhere else.
 
 **Narrate** (the same words the user got, never new ones, never a secret):
 
