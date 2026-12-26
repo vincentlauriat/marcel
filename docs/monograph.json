@@ -265,9 +265,9 @@
         {
           "type": "p",
           "t": {
-            "en": "Tested with Claude Code in the terminal, including the book and the review, new in 1.6; not yet in the Desktop app. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
-            "fr": "Testé avec Claude Code dans le terminal, y compris le livre et la relecture, nouveaux en 1.6 ; pas encore dans l'application Desktop. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
-            "zh": "已在終端機中的 Claude Code 測試，包括 1.6 新增的書本檢視與審閱；尚未在 Desktop 應用程式中測試。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
+            "en": "Tested with Claude Code in the terminal and in a local session of the Desktop app, including the book and the review, new in 1.6. The other routes follow Anthropic's documentation and have not yet been tried with Marcel.",
+            "fr": "Testé avec Claude Code dans le terminal et dans une session locale de l'application Desktop, y compris le livre et la relecture, nouveaux en 1.6. Les autres parcours suivent la documentation d'Anthropic et n'ont pas encore été essayés avec Marcel.",
+            "zh": "已在終端機中的 Claude Code 與 Desktop 應用程式的本機工作階段中測試，包括 1.6 新增的書本檢視與審閱。其他方式依照 Anthropic 的文件，尚未以 Marcel 實測。"
           }
         }
       ]

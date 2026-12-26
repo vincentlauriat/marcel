@@ -2,7 +2,7 @@
 
 Versions of the plugin, newest first. Pull request numbers up to 1.5.0 refer to `vincentlauriat/toolkit`, where Marcel lived until then.
 
-## 1.6.0 — unreleased
+## 1.6.0 — 2026-12-26
 
 - The book: the control room shows the specs as a book, with contents, a reader, diagrams, and the thread of one feature across the documents.
 - The review: a second, read-only agent reads the documents before the end; blocking findings are fixed, the others are listed.
